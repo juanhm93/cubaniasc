@@ -12,6 +12,7 @@ use App\Http\Middleware\EnsureAbility;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureAppStudentToken;
 use App\Http\Middleware\EnsureOwnerUser;
+use App\Http\Middleware\EnsurePanelUser;
 use App\Http\Middleware\EnsureReviewStudentToken;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => EnsureAdminRole::class,
             'ability' => EnsureAbility::class,
             'owner' => EnsureOwnerUser::class,
+            'panel.user' => EnsurePanelUser::class,
             'app.student' => EnsureAppStudentToken::class,
             'review.student' => EnsureReviewStudentToken::class,
         ]);

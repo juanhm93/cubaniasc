@@ -84,6 +84,10 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(20)->by('app-verify-ip:'.$request->ip()),
             ];
         });
+
+        RateLimiter::for('panel-api', function (Request $request): Limit {
+            return Limit::perMinute(120)->by('panel:'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        });
     }
 
     /**

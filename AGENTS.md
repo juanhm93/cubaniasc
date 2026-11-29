@@ -12,16 +12,18 @@ Monolito Laravel para una academia de salsa cubana. Sirve tres superficies sobre
 | Landing | `/`, `/pre-inscripcion`, `/api/horarios`, `/repaso` | Visitantes y alumnos |
 | Panel interno | `/dashboard`, `/contenido`, `/admin/*`, `/settings/*` | Equipo de la academia |
 | API v1 | `/api/v1/*` | App Flutter (Sanctum, token con ability `app`) |
+| API del panel v1 | `/api/panel/v1/*` | Pantallas del equipo (sesión web) y clientes externos (token con ability `panel`) |
 
-`routes/web.php` + `routes/settings.php` para Inertia; `routes/api.php` para JSON. Contrato de la app en `docs/api/v1/openapi.yaml`: actualízalo con cada cambio de endpoint o respuesta. Las APIs internas bajo `api.` usan sesión web, no son públicas.
+`routes/web.php` + `routes/settings.php` para Inertia; `routes/api.php` para JSON. Contratos en `docs/api/v1/openapi.yaml` (app) y `docs/api/panel/v1/openapi.yaml` (panel): actualízalos con cada cambio de endpoint o respuesta. Las APIs internas bajo `api.` usan sesión web, no son públicas.
 
 ## Arquitectura de una petición
 
 - Web: `routes → middleware → FormRequest → Controller → Action/Service/Repository → Eloquent/R2 → Inertia::render()`.
 - App: `routes/api.php → auth:sanctum + app.student → Controller → mismos Services/Repositories → Http/Resources/V1`.
+- Panel v1: `routes/api.php → EnsureFrontendRequestsAreStateful + auth:web,sanctum + panel.user + ability:<capacidad>[,<otra>] → Api/Panel/V1 → Http/Resources/Panel/V1`. Desde el propio dominio usa la sesión (y CSRF); fuera, un token de `User` con `panel` y la capacidad de la sección, que nunca supera al rol. No activar `statefulApi()` ni `sanctum.guard = ['web']`: rompería `/repaso` y `/api/v1`. Las pantallas migran aquí sus lecturas (y acciones pesadas) poco a poco; `options/*` sirve lugares, profesores, niveles y cursos.
 - Los errores bajo `api/*` siempre se renderizan en JSON (`bootstrap/app.php`).
 - `HandleInertiaRequests::share()` expone `auth.user`, `auth.abilities`, `canLogin`, `canRegister`, `cubania`, `notifications.unreadCount` y `sidebarOpen`.
-- Cadena típica del panel: `auth → verified → active → ability:<capacidad>`, más `owner` en acciones críticas. Aliases en `bootstrap/app.php`: `active` (`RedirectIfUserPending`), `ability` (`EnsureAbility`), `owner` (`EnsureOwnerUser`), `admin` (`EnsureAdminRole`), `app.student` (`EnsureAppStudentToken`).
+- Cadena típica del panel: `auth → verified → active → ability:<capacidad>`, más `owner` en acciones críticas. Aliases en `bootstrap/app.php`: `active` (`RedirectIfUserPending`), `ability` (`EnsureAbility`), `owner` (`EnsureOwnerUser`), `admin` (`EnsureAdminRole`), `app.student` (`EnsureAppStudentToken`), `panel.user` (`EnsurePanelUser`). `ability` acepta varias capacidades (basta una).
 - Usuarios nuevos nacen `status = pending` (`CreateNewUser`) y un admin los activa en `/admin/users`; mientras tanto ven `/account/pending`.
 - Las notificaciones guardan ids, no URLs: el frontend construye el enlace. `Api\NotificationController` resuelve la notificación por la relación del usuario, nunca por route binding, para no marcar notificaciones ajenas.
 
@@ -70,7 +72,7 @@ Esquema principal en `database/migrations/2026_04_29_000000_create_academy_schem
 - Entrada `resources/js/app.tsx`; layout por nombre de página: `welcome` y `pre-registration` sin layout, `auth/*` y `account/*` → `AuthLayout`, `settings/*` → `[AppLayout, SettingsLayout]`, resto → `AppLayout`.
 - Páginas en `resources/js/pages`; primitivas en `components/ui` (shadcn/Radix), landing en `components/base/cubania`, listas ordenables en `components/content` e `items`, pasos del repaso en `components/review`.
 - Rutas tipadas con Wayfinder: importar desde `@/routes` o `@/actions`, nunca escribir URLs a mano en formularios Inertia.
-- JSON con `services/apiClient.js` (axios separado, Inertia v3 ya no lo trae); para código nuevo valorar `useHttp` de Inertia.
+- JSON con `services/apiClient.js` (axios separado, Inertia v3 ya no lo trae). Lecturas del panel con `usePanelQuery` (`hooks/use-panel-query.ts`) + `PanelQueryState` (skeleton, error con reintento, vacío) y tipos en `types/panel.ts`; para escrituras con validación u optimismo, `useHttp` de Inertia.
 - UI en español con i18next (`resources/js/i18n/locales/es.json`); `tests/Unit/FrontendTranslationKeysTest.php` falla si falta una clave. Toasts: `Inertia::flash('toast', ...)` + `use-flash-toast`.
 
 ## Entornos y despliegue
