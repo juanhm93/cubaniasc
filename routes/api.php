@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\PlatformAbility;
+use App\Http\Controllers\Api\Panel\V1\MeController as PanelMeController;
+use App\Http\Controllers\Api\Panel\V1\OptionController as PanelOptionController;
 use App\Http\Controllers\Api\Review\ReviewAuthController;
 use App\Http\Controllers\Api\Review\ReviewQuizController;
 use App\Http\Controllers\Api\Review\ReviewSessionController;
@@ -14,6 +17,7 @@ use App\Http\Controllers\Api\V1\Review\ReviewSessionController as AppReviewSessi
 use App\Http\Controllers\Api\V1\Review\ReviewTodayController;
 use App\Http\Controllers\Api\V1\SongController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 /*
 | API v1 for the mobile app. Students sign in with a one-time code emailed to them
@@ -109,3 +113,41 @@ Route::prefix('review')->name('review.')->group(function (): void {
             ->name('sessions.complete');
     });
 });
+
+/*
+| Internal panel API, consumed by the team's screens. The browser authenticates with the
+| web session cookie (Sanctum's stateful middleware adds session + CSRF only for requests
+| coming from our own domain); external clients send a Sanctum Bearer token issued to a
+| User with the `panel` ability plus one ability per section. Contract: docs/api/panel/v1/openapi.yaml
+*/
+Route::prefix('panel/v1')
+    ->name('panel.v1.')
+    ->middleware([EnsureFrontendRequestsAreStateful::class, 'auth:web,sanctum', 'panel.user', 'throttle:panel-api'])
+    ->group(function (): void {
+        Route::get('me', PanelMeController::class)->name('me');
+
+        Route::prefix('options')->name('options.')->group(function (): void {
+            $scheduling = PlatformAbility::Courses->value.','.PlatformAbility::OneTimeSessions->value;
+
+            Route::get('places', [PanelOptionController::class, 'places'])
+                ->middleware('ability:'.$scheduling)
+                ->name('places');
+            Route::get('teachers', [PanelOptionController::class, 'teachers'])
+                ->middleware('ability:'.$scheduling)
+                ->name('teachers');
+            Route::get('levels', [PanelOptionController::class, 'levels'])
+                ->middleware('ability:'.implode(',', [
+                    PlatformAbility::Courses->value,
+                    PlatformAbility::Students->value,
+                    PlatformAbility::Content->value,
+                ]))
+                ->name('levels');
+            Route::get('courses', [PanelOptionController::class, 'courses'])
+                ->middleware('ability:'.implode(',', [
+                    PlatformAbility::Courses->value,
+                    PlatformAbility::Students->value,
+                    PlatformAbility::Payments->value,
+                ]))
+                ->name('courses');
+        });
+    });

@@ -58,6 +58,8 @@
         "scroll": "Scroll",
         "platform": "Plataforma",
         "loading": "Cargando",
+        "loadError": "No se pudieron cargar los datos.",
+        "retry": "Reintentar",
         "type": "Tipo",
         "start": "Inicio",
         "end": "Fin",

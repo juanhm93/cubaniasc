@@ -1,0 +1,248 @@
+openapi: 3.1.0
+info:
+  title: Cubanía API del panel v1
+  version: 1.0.0
+  description: |
+    API interna que consumen las pantallas del equipo (`/dashboard`, `/admin/*`, `/contenido`).
+
+    **Autenticación (dos vías, mismas rutas):**
+    - **Navegador:** la cookie de sesión web. Las peticiones que vienen del propio dominio
+      (cabecera `Referer`/`Origin`) pasan por el middleware stateful de Sanctum: sesión + CSRF.
+      En peticiones que cambian datos hay que enviar `X-XSRF-TOKEN` (el `apiClient` ya lo hace).
+    - **Cliente externo:** `Authorization: Bearer <token>` con un token Sanctum emitido a un
+      usuario del equipo. El token debe llevar la ability `panel` y, además, la capacidad de cada
+      sección (`content`, `payments`, `courses`, `oneTimeSessions`, `students`, `adminUsers`).
+      Un token nunca da más de lo que permite el rol del usuario. Todavía no hay endpoint para
+      emitir estos tokens.
+
+    **Reglas comunes:**
+    - Solo usuarios con `status = active`. Los tokens de alumno (`app`, `review`) se rechazan.
+    - Respuestas con `data`. Las listas paginadas añaden `links` y `meta` (formato de Laravel);
+      `per_page` máximo 50.
+    - Errores siempre en JSON: 401 sin autenticar, 403 sin acceso, 422 validación, 429 límite
+      (120 peticiones por minuto por usuario).
+    - Places, teachers y courses se limitan a la empresa del usuario.
+servers:
+  - url: https://cubaniasc.com/api/panel/v1
+    description: Producción
+  - url: https://cubania.purphura.com/api/panel/v1
+    description: Staging
+security:
+  - session: []
+  - bearer: []
+paths:
+  /me:
+    get:
+      summary: Usuario del equipo autenticado y sus capacidades
+      operationId: panelMe
+      tags: [Sesión]
+      responses:
+        '200':
+          description: Perfil del usuario.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PanelUser'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /options/places:
+    get:
+      summary: Lugares de la empresa
+      description: 'Requiere `courses` u `oneTimeSessions`.'
+      operationId: panelOptionPlaces
+      tags: [Opciones]
+      responses:
+        '200':
+          $ref: '#/components/responses/OptionList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /options/teachers:
+    get:
+      summary: Usuarios de la empresa que pueden dar clase
+      description: 'Requiere `courses` u `oneTimeSessions`.'
+      operationId: panelOptionTeachers
+      tags: [Opciones]
+      responses:
+        '200':
+          $ref: '#/components/responses/OptionList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /options/levels:
+    get:
+      summary: Niveles con su tipo de baile
+      description: 'Requiere `courses`, `students` o `content`. Ordenados por tipo de baile y orden del nivel.'
+      operationId: panelOptionLevels
+      tags: [Opciones]
+      responses:
+        '200':
+          description: Niveles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LevelOption'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /options/courses:
+    get:
+      summary: Cursos de la empresa
+      description: 'Requiere `courses`, `students` o `payments`. Del más reciente al más antiguo.'
+      operationId: panelOptionCourses
+      tags: [Opciones]
+      responses:
+        '200':
+          description: Cursos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CourseOption'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: cubania-sc-session
+      description: Cookie de sesión web (navegador, mismo dominio). El nombre depende de `SESSION_COOKIE`.
+    bearer:
+      type: http
+      scheme: bearer
+      description: Token Sanctum de un usuario del equipo con la ability `panel`.
+  responses:
+    Unauthenticated:
+      description: Sin sesión ni token válido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Usuario pendiente, token de alumno, token sin la ability necesaria o rol sin la capacidad.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    OptionList:
+      description: Opciones `{id, name}` ordenadas por nombre.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Option'
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    PanelUser:
+      type: object
+      required: [id, name, email, company_id, is_owner, role, abilities]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        company_id:
+          type: [integer, 'null']
+        is_owner:
+          type: boolean
+        role:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [slug, name]
+              properties:
+                slug:
+                  type: string
+                  examples: [admin, admin_staff, teacher, staff]
+                name:
+                  type: string
+        abilities:
+          type: object
+          description: Capacidad → permitida según el rol.
+          required: [content, payments, courses, oneTimeSessions, students, adminUsers]
+          properties:
+            content: { type: boolean }
+            payments: { type: boolean }
+            courses: { type: boolean }
+            oneTimeSessions: { type: boolean }
+            students: { type: boolean }
+            adminUsers: { type: boolean }
+    Option:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    LevelOption:
+      type: object
+      required: [id, name, label, dance_type]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        label:
+          type: string
+          description: '"Tipo de baile — Nivel".'
+          examples: ['Casino — Básico']
+        dance_type:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+    CourseOption:
+      type: object
+      required: [id, label, level_id, is_active]
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+          description: Nombre del nivel actual o "Curso #id".
+        level_id:
+          type: [integer, 'null']
+        is_active:
+          type: boolean
