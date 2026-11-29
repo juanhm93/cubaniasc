@@ -617,7 +617,9 @@
             "paymentRegisterFailed": "No se pudo registrar el pago",
             "columnCountry": "País",
             "filteredByPreRegistration": "Mostrando una sola preinscripción.",
-            "showAll": "Ver todas"
+            "showAll": "Ver todas",
+            "searchStudents": "Buscar alumno por nombre o correo",
+            "searchPreRegistrations": "Buscar por nombre, correo o teléfono"
         },
         "users": {
             "title": "Usuarios y roles",

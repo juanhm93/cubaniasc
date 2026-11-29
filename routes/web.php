@@ -147,7 +147,6 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
 
     Route::middleware('ability:'.PlatformAbility::Payments->value)->group(function () {
         Route::get('admin/payments', [PaymentController::class, 'index'])->name('admin.payments.index');
-        Route::post('admin/payments', [PaymentController::class, 'store'])->name('admin.payments.store');
     });
 
     Route::middleware('ability:'.PlatformAbility::Students->value)->group(function () {

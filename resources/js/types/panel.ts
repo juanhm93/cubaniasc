@@ -61,3 +61,22 @@ export type PanelCourseOption = {
     level_id: number | null;
     is_active: boolean;
 };
+
+export type PaymentStudentRow = {
+    enrollment_id: number;
+    student_id: number;
+    course_id: number;
+    student_name: string;
+    student_email: string;
+    course_label: string;
+    last_payment_at: string | null;
+    last_payment_in_selected_month_at: string | null;
+};
+
+export type PreRegistrationRow = {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    country_label: string | null;
+};
