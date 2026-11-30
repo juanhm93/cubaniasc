@@ -21,7 +21,7 @@ info:
       `per_page` máximo 50.
     - Errores siempre en JSON: 401 sin autenticar, 403 sin acceso, 422 validación, 429 límite
       (120 peticiones por minuto por usuario).
-    - Places, teachers, courses y enrollments se limitan a la empresa del usuario.
+    - Places, teachers, courses, enrollments y one-time-sessions se limitan a la empresa del usuario.
 servers:
   - url: https://cubaniasc.com/api/panel/v1
     description: Producción
@@ -282,6 +282,48 @@ paths:
                         type: array
                         items:
                           $ref: '#/components/schemas/StudentEnrollmentRow'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /one-time-sessions:
+    get:
+      summary: Clases especiales
+      description: |
+        Requiere `oneTimeSessions`. Talleres, clases personalizadas y eventos de la empresa del
+        usuario, del inicio más reciente al más antiguo, con lugar, profesor y número de asistentes.
+      operationId: panelOneTimeSessions
+      tags: [Clases especiales]
+      parameters:
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/OneTimeSessionType'
+        - name: is_active
+          in: query
+          description: '`1` solo activas, `0` solo inactivas.'
+          schema:
+            type: integer
+            enum: [0, 1]
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Clases especiales paginadas. `search` busca por nombre.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OneTimeSessionRow'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -616,3 +658,28 @@ components:
                 description: Nivel actual del curso o "Curso #id".
               status:
                 $ref: '#/components/schemas/EnrollmentStatus'
+    OneTimeSessionType:
+      type: string
+      enum: [workshop, private_class, event]
+    OneTimeSessionRow:
+      type: object
+      required: [id, name, type, starts_at, ends_at, price, capacity, is_active, place_name, teacher_name, attendees_count]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type:
+          $ref: '#/components/schemas/OneTimeSessionType'
+        starts_at:
+          type: [string, 'null']
+          format: date-time
+        ends_at:
+          type: [string, 'null']
+          format: date-time
+        price:
+          type: [string, 'null']
+          description: Decimal con dos cifras, p. ej. "25.00".
+        capacity: { type: [integer, 'null'] }
+        is_active: { type: boolean }
+        place_name: { type: [string, 'null'] }
+        teacher_name: { type: [string, 'null'] }
+        attendees_count: { type: integer }

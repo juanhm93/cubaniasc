@@ -4,18 +4,14 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePanelQuery } from '@/hooks/use-panel-query';
 import { useTranslation } from '@/i18n/use-translation';
 import admin from '@/routes/admin';
-
-type Option = {
-    id: number;
-    name: string;
-};
-
-type CreateOneTimeSessionProps = {
-    places: Option[];
-    teachers: Option[];
-};
+import {
+    places as placeOptionsRoute,
+    teachers as teacherOptionsRoute,
+} from '@/routes/panel/v1/options';
+import type { PanelCollection, PanelOption } from '@/types/panel';
 
 const TYPE_OPTIONS: { value: string; key: string }[] = [
     { value: 'workshop', key: 'workshop' },
@@ -23,11 +19,16 @@ const TYPE_OPTIONS: { value: string; key: string }[] = [
     { value: 'event', key: 'event' },
 ];
 
-export default function OneTimeSessionCreate({
-    places,
-    teachers,
-}: CreateOneTimeSessionProps) {
+export default function OneTimeSessionCreate() {
     const { t } = useTranslation();
+    const placeOptionsQuery = usePanelQuery<PanelCollection<PanelOption>>(
+        placeOptionsRoute.url(),
+    );
+    const teacherOptionsQuery = usePanelQuery<PanelCollection<PanelOption>>(
+        teacherOptionsRoute.url(),
+    );
+    const places = placeOptionsQuery.data?.data ?? [];
+    const teachers = teacherOptionsQuery.data?.data ?? [];
     const form = useForm({
         type: 'workshop',
         name: '',
@@ -62,7 +63,9 @@ export default function OneTimeSessionCreate({
                                 {t('admin.oneTimeSessions.newSession')}
                             </h1>
                             <p className="text-sm text-muted-foreground">
-                                {t('admin.oneTimeSessions.newSessionDescription')}
+                                {t(
+                                    'admin.oneTimeSessions.newSessionDescription',
+                                )}
                             </p>
                         </div>
                         <Button variant="outline" size="sm" asChild>
@@ -151,7 +154,9 @@ export default function OneTimeSessionCreate({
                                         }
                                         required
                                     />
-                                    <InputError message={form.errors.starts_at} />
+                                    <InputError
+                                        message={form.errors.starts_at}
+                                    />
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="ends_at">
@@ -185,7 +190,10 @@ export default function OneTimeSessionCreate({
                                         step="0.01"
                                         value={form.data.price}
                                         onChange={(event) =>
-                                            form.setData('price', event.target.value)
+                                            form.setData(
+                                                'price',
+                                                event.target.value,
+                                            )
                                         }
                                     />
                                     <InputError message={form.errors.price} />
@@ -207,7 +215,9 @@ export default function OneTimeSessionCreate({
                                             )
                                         }
                                     />
-                                    <InputError message={form.errors.capacity} />
+                                    <InputError
+                                        message={form.errors.capacity}
+                                    />
                                 </div>
                             </div>
 
@@ -220,6 +230,7 @@ export default function OneTimeSessionCreate({
                                         id="place_id"
                                         className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                                         value={form.data.place_id}
+                                        disabled={placeOptionsQuery.isLoading}
                                         onChange={(event) =>
                                             form.setData(
                                                 'place_id',
@@ -239,7 +250,16 @@ export default function OneTimeSessionCreate({
                                             </option>
                                         ))}
                                     </select>
-                                    <InputError message={form.errors.place_id} />
+                                    <InputError
+                                        message={
+                                            form.errors.place_id ??
+                                            (placeOptionsQuery.error
+                                                ? t(
+                                                      'admin.oneTimeSessions.optionsLoadError',
+                                                  )
+                                                : undefined)
+                                        }
+                                    />
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="user_id">
@@ -249,6 +269,7 @@ export default function OneTimeSessionCreate({
                                         id="user_id"
                                         className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                                         value={form.data.user_id}
+                                        disabled={teacherOptionsQuery.isLoading}
                                         onChange={(event) =>
                                             form.setData(
                                                 'user_id',
@@ -268,7 +289,16 @@ export default function OneTimeSessionCreate({
                                             </option>
                                         ))}
                                     </select>
-                                    <InputError message={form.errors.user_id} />
+                                    <InputError
+                                        message={
+                                            form.errors.user_id ??
+                                            (teacherOptionsQuery.error
+                                                ? t(
+                                                      'admin.oneTimeSessions.optionsLoadError',
+                                                  )
+                                                : undefined)
+                                        }
+                                    />
                                 </div>
                             </div>
 
@@ -281,7 +311,10 @@ export default function OneTimeSessionCreate({
                                     className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm"
                                     value={form.data.notes}
                                     onChange={(event) =>
-                                        form.setData('notes', event.target.value)
+                                        form.setData(
+                                            'notes',
+                                            event.target.value,
+                                        )
                                     }
                                 />
                                 <InputError message={form.errors.notes} />

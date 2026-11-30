@@ -115,3 +115,19 @@ export type PanelStudent = {
         status: EnrollmentStatus;
     }[];
 };
+
+export type OneTimeSessionType = 'workshop' | 'private_class' | 'event';
+
+export type OneTimeSessionRow = {
+    id: number;
+    name: string;
+    type: OneTimeSessionType;
+    starts_at: string | null;
+    ends_at: string | null;
+    price: string | null;
+    capacity: number | null;
+    is_active: boolean;
+    place_name: string | null;
+    teacher_name: string | null;
+    attendees_count: number;
+};
