@@ -3,6 +3,7 @@
 use App\Enums\PlatformAbility;
 use App\Http\Controllers\Api\Panel\V1\EnrollmentController as PanelEnrollmentController;
 use App\Http\Controllers\Api\Panel\V1\MeController as PanelMeController;
+use App\Http\Controllers\Api\Panel\V1\OneTimeSessionController as PanelOneTimeSessionController;
 use App\Http\Controllers\Api\Panel\V1\OptionController as PanelOptionController;
 use App\Http\Controllers\Api\Panel\V1\PaymentController as PanelPaymentController;
 use App\Http\Controllers\Api\Panel\V1\PreRegistrationController as PanelPreRegistrationController;
@@ -163,6 +164,10 @@ Route::prefix('panel/v1')
             Route::get('pre-registrations', [PanelPreRegistrationController::class, 'index'])
                 ->name('pre-registrations.index');
         });
+
+        Route::get('one-time-sessions', [PanelOneTimeSessionController::class, 'index'])
+            ->middleware('ability:'.PlatformAbility::OneTimeSessions->value)
+            ->name('one-time-sessions.index');
 
         Route::middleware('ability:'.PlatformAbility::Students->value)->group(function (): void {
             Route::get('enrollments', [PanelEnrollmentController::class, 'index'])

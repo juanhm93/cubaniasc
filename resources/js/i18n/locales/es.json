@@ -664,7 +664,10 @@
             "createSession": "Crear clase especial",
             "noSessions": "No hay clases especiales registradas.",
             "newSession": "Nueva clase especial",
-            "newSessionDescription": "Define tipo, horario, lugar, profesor y cupo de la clase."
+            "newSessionDescription": "Define tipo, horario, lugar, profesor y cupo de la clase.",
+            "noSessionsWithFilters": "No hay clases especiales con estos filtros.",
+            "clearFilters": "Limpiar filtros",
+            "optionsLoadError": "No se pudieron cargar las opciones. Recarga la página."
         },
         "preRegistrations": {
             "headTitle": "Inscribir desde preinscripción",

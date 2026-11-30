@@ -6,7 +6,6 @@ use App\Models\Company;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -26,70 +25,37 @@ class OneTimeSessionIndexTest extends TestCase
         $this->get(route('admin.one-time-sessions.index'))->assertRedirect();
     }
 
-    public function test_admin_can_view_special_classes_index_sorted_by_newest_start_date(): void
+    public function test_index_renders_the_shell_with_the_url_filters(): void
     {
-        $role = Role::factory()->create(['slug' => 'admin']);
-        $company = Company::factory()->create();
-        $admin = User::factory()->create([
-            'status' => 'active',
-            'company_id' => $company->id,
-            'role_id' => $role->id,
-        ]);
+        $this->actingAs($this->createUserWithRole('staff'));
 
-        DB::table('one_time_sessions')->insert([
-            [
-                'company_id' => $company->id,
-                'place_id' => null,
-                'user_id' => $admin->id,
-                'type' => 'workshop',
-                'name' => 'Taller Antiguo',
-                'starts_at' => now()->subDays(10),
-                'ends_at' => now()->subDays(10)->addHours(2),
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'company_id' => $company->id,
-                'place_id' => null,
-                'user_id' => $admin->id,
-                'type' => 'event',
-                'name' => 'Evento Reciente',
-                'starts_at' => now()->subDay(),
-                'ends_at' => now()->subDay()->addHours(2),
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-        ]);
-
-        $this->actingAs($admin);
-
-        $this->get(route('admin.one-time-sessions.index'))
+        $this->get(route('admin.one-time-sessions.index', ['type' => 'workshop', 'is_active' => '1', 'search' => 'son']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/one-time-sessions/index')
-                ->has('sessions', 2)
-                ->where('sessions.0.name', 'Evento Reciente')
-                ->where('sessions.1.name', 'Taller Antiguo'));
+                ->where('filters.type', 'workshop')
+                ->where('filters.is_active', '1')
+                ->where('filters.search', 'son')
+                ->missing('sessions'));
+    }
+
+    public function test_role_without_one_time_sessions_cannot_view_the_index(): void
+    {
+        $this->actingAs($this->createUserWithRole('visitor'));
+
+        $this->get(route('admin.one-time-sessions.index'))->assertForbidden();
     }
 
     public function test_admin_can_view_special_class_create_form(): void
     {
-        $role = Role::factory()->create(['slug' => 'admin']);
-        $admin = User::factory()->create([
-            'status' => 'active',
-            'role_id' => $role->id,
-        ]);
-
-        $this->actingAs($admin);
+        $this->actingAs($this->createUserWithRole('admin'));
 
         $this->get(route('admin.one-time-sessions.create'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/one-time-sessions/create')
-                ->has('places')
-                ->has('teachers'));
+                ->missing('places')
+                ->missing('teachers'));
     }
 
     public function test_admin_can_store_special_class(): void
