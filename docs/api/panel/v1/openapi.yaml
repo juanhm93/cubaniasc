@@ -123,7 +123,146 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /payments/students:
+    get:
+      summary: Alumnos con inscripción activa y sus pagos
+      description: |
+        Requiere `payments`. Una fila por inscripción activa con la fecha del último pago
+        (`COALESCE(paid_at, created_at)`) en general y dentro del mes de referencia.
+      operationId: panelPaymentStudents
+      tags: [Pagos]
+      parameters:
+        - name: month
+          in: query
+          description: Mes de referencia `YYYY-MM`. Por defecto, el mes actual.
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+            examples: ['2026-11']
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Filas paginadas, por id de inscripción.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PaymentStudentRow'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /payments:
+    post:
+      summary: Registrar un pago
+      description: |
+        Requiere `payments`. El alumno debe tener una inscripción activa en el curso. En efectivo
+        no se guardan referencia ni comprobante; en transferencia u otro hace falta uno de los dos.
+        Con comprobante, enviar `multipart/form-data`.
+      operationId: panelStorePayment
+      tags: [Pagos]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePayment'
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/StorePayment'
+                - type: object
+                  properties:
+                    receipt:
+                      type: string
+                      format: binary
+                      description: Imagen de hasta 4 MB.
+      responses:
+        '201':
+          description: La fila del alumno actualizada para `return_month`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PaymentStudentRow'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /pre-registrations:
+    get:
+      summary: Preinscripciones pendientes
+      description: Requiere `payments`. De la más reciente a la más antigua.
+      operationId: panelPreRegistrations
+      tags: [Pagos]
+      parameters:
+        - name: id
+          in: query
+          description: Solo esta preinscripción (enlace de la notificación).
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Preinscripciones paginadas.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PreRegistration'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 components:
+  parameters:
+    Search:
+      name: search
+      in: query
+      description: Texto libre (máx. 100 caracteres).
+      schema:
+        type: string
+        maxLength: 100
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
   securitySchemes:
     session:
       type: apiKey
@@ -147,6 +286,22 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Datos inválidos. `errors` indica el campo y el motivo.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message, errors]
+            properties:
+              message:
+                type: string
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
     OptionList:
       description: Opciones `{id, name}` ordenadas por nombre.
       content:
@@ -246,3 +401,84 @@ components:
           type: [integer, 'null']
         is_active:
           type: boolean
+    Paginated:
+      type: object
+      required: [data, links, meta]
+      properties:
+        data:
+          type: array
+          items: {}
+        links:
+          type: object
+          properties:
+            first: { type: [string, 'null'] }
+            last: { type: [string, 'null'] }
+            prev: { type: [string, 'null'] }
+            next: { type: [string, 'null'] }
+        meta:
+          type: object
+          required: [current_page, last_page, per_page, total]
+          properties:
+            current_page: { type: integer }
+            from: { type: [integer, 'null'] }
+            last_page: { type: integer }
+            path: { type: string }
+            per_page: { type: integer }
+            to: { type: [integer, 'null'] }
+            total: { type: integer }
+    PaymentStudentRow:
+      type: object
+      required: [enrollment_id, student_id, course_id, student_name, student_email, course_label, last_payment_at, last_payment_in_selected_month_at]
+      properties:
+        enrollment_id: { type: integer }
+        student_id: { type: integer }
+        course_id: { type: integer }
+        student_name: { type: string }
+        student_email: { type: string }
+        course_label:
+          type: string
+          description: Nivel actual del curso o "Curso #id".
+        last_payment_at:
+          type: [string, 'null']
+          format: date-time
+        last_payment_in_selected_month_at:
+          type: [string, 'null']
+          format: date-time
+    StorePayment:
+      type: object
+      required: [student_id, course_id, amount, method]
+      properties:
+        student_id: { type: integer }
+        course_id: { type: integer }
+        amount:
+          type: number
+          minimum: 0.01
+        method:
+          type: string
+          enum: [efectivo, transferencia, otro]
+        reference:
+          type: [string, 'null']
+          maxLength: 255
+        paid_at:
+          type: [string, 'null']
+          description: Fecha y hora del pago. Por defecto, ahora.
+        due_at:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+          maxLength: 5000
+        status:
+          type: [string, 'null']
+          description: Por defecto `paid`.
+        return_month:
+          type: [string, 'null']
+          description: Mes `YYYY-MM` con el que se calcula la fila devuelta. Por defecto, el actual.
+    PreRegistration:
+      type: object
+      required: [id, name, email, phone, country_label]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: [string, 'null'] }
+        country_label: { type: [string, 'null'] }

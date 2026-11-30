@@ -1,9 +1,11 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useHttp } from '@inertiajs/react';
 import { MoreHorizontal } from 'lucide-react';
-import type { FormEventHandler} from 'react';
-import { useEffect, useRef, useState } from 'react';
+import type { FormEventHandler } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
+import PanelPagination from '@/components/panel-pagination';
+import PanelQueryState from '@/components/panel-query-state';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -22,41 +24,35 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAbilities } from '@/hooks/use-abilities';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { usePanelQuery } from '@/hooks/use-panel-query';
 import { useTranslation } from '@/i18n/use-translation';
 import { cn } from '@/lib/utils';
 import admin from '@/routes/admin';
+import {
+    store as storePayment,
+    students as paymentStudents,
+} from '@/routes/panel/v1/payments';
+import { index as preRegistrationsIndex } from '@/routes/panel/v1/pre-registrations';
+import type {
+    PanelPaginated,
+    PanelResource,
+    PaymentStudentRow,
+    PreRegistrationRow,
+} from '@/types/panel';
 
 type CalendarOption = {
     value: string;
     label: string;
 };
 
-type PreRegistrationRow = {
-    id: number;
-    name: string;
-    email: string;
-    phone: string | null;
-    country_label: string | null;
-};
-
-type EnrollmentRow = {
-    enrollment_id: number;
-    student_id: number;
-    course_id: number;
-    student_name: string;
-    student_email: string;
-    course_label: string;
-    last_payment_at: string | null;
-    last_payment_in_selected_month_at: string | null;
-};
+type PaymentsTab = 'alumnos' | 'mas';
 
 type PaymentsProps = {
     calendarMonths: CalendarOption[];
     calendarYears: CalendarOption[];
     selectedMonth: string;
-    rows: EnrollmentRow[];
-    preRegistrations: PreRegistrationRow[];
-    selectedTab: 'alumnos' | 'mas';
+    selectedTab: PaymentsTab;
     highlightedPreRegistrationId: number | null;
 };
 
@@ -130,43 +126,99 @@ function splitSelectedMonth(selectedMonth: string): {
     };
 }
 
+function withoutEmpty(
+    query: Record<string, string | number | null>,
+): Record<string, string | number> {
+    return Object.fromEntries(
+        Object.entries(query).filter(
+            (entry): entry is [string, string | number] =>
+                entry[1] !== null && entry[1] !== '',
+        ),
+    );
+}
+
 export default function AdminPayments({
     calendarMonths,
     calendarYears,
     selectedMonth,
-    rows,
-    preRegistrations,
     selectedTab,
     highlightedPreRegistrationId,
 }: PaymentsProps) {
     const { t } = useTranslation();
     const abilities = useAbilities();
-    const [tab, setTab] = useState<'alumnos' | 'mas'>(selectedTab);
+    const [tab, setTab] = useState<PaymentsTab>(selectedTab);
+    const [month, setMonth] = useState(selectedMonth);
+    const [studentSearch, setStudentSearch] = useState('');
+    const [studentPage, setStudentPage] = useState(1);
+    const [preRegistrationSearch, setPreRegistrationSearch] = useState('');
+    const [preRegistrationPage, setPreRegistrationPage] = useState(1);
     const [preRegistrationFilter, setPreRegistrationFilter] = useState<
         number | null
     >(highlightedPreRegistrationId);
-    const visiblePreRegistrations =
-        preRegistrationFilter === null
-            ? preRegistrations
-            : preRegistrations.filter((pr) => pr.id === preRegistrationFilter);
     const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+
+    const debouncedStudentSearch = useDebouncedValue(studentSearch.trim());
+    const debouncedPreRegistrationSearch = useDebouncedValue(
+        preRegistrationSearch.trim(),
+    );
+
+    const studentsQuery = usePanelQuery<PanelPaginated<PaymentStudentRow>>(
+        tab === 'alumnos'
+            ? paymentStudents.url({
+                  query: withoutEmpty({
+                      month,
+                      page: studentPage,
+                      search: debouncedStudentSearch,
+                  }),
+              })
+            : null,
+    );
+
+    const preRegistrationsQuery = usePanelQuery<
+        PanelPaginated<PreRegistrationRow>
+    >(
+        tab === 'mas'
+            ? preRegistrationsIndex.url({
+                  query: withoutEmpty({
+                      page: preRegistrationPage,
+                      search: debouncedPreRegistrationSearch,
+                      id: preRegistrationFilter,
+                  }),
+              })
+            : null,
+    );
 
     const receiptRef = useRef<HTMLInputElement>(null);
 
-    const form = useForm<PaymentFormData>(emptyPaymentForm(selectedMonth));
+    const form = useHttp<PaymentFormData, PanelResource<PaymentStudentRow>>(
+        'post',
+        storePayment.url(),
+        emptyPaymentForm(selectedMonth),
+    );
 
-    useEffect(() => {
-        form.setData('return_month', selectedMonth);
-    }, [selectedMonth]);
+    /** Keep month and tab in the address bar so a reload or a shared link opens the same view. */
+    function syncUrl(nextTab: PaymentsTab, nextMonth: string): void {
+        router.replace({
+            url: admin.payments.index.url({
+                query: { month: nextMonth, tab: nextTab },
+            }),
+            preserveScroll: true,
+            preserveState: true,
+        });
+    }
 
-    function openPaymentModal(row: EnrollmentRow): void {
+    function changeTab(nextTab: PaymentsTab): void {
+        setTab(nextTab);
+        syncUrl(nextTab, month);
+    }
+
+    function openPaymentModal(row: PaymentStudentRow): void {
         form.clearErrors();
         form.setData({
-            ...emptyPaymentForm(selectedMonth),
+            ...emptyPaymentForm(month),
             student_id: row.student_id,
             course_id: row.course_id,
             paid_at: toDatetimeLocalValue(new Date()),
-            return_month: selectedMonth,
         });
 
         if (receiptRef.current) {
@@ -187,28 +239,35 @@ export default function AdminPayments({
     }
 
     const { year: selectedYear, month: selectedMonthPart } =
-        splitSelectedMonth(selectedMonth);
+        splitSelectedMonth(month);
 
     function navigatePaymentsMonth(year: string, monthPadded: string): void {
-        router.get(
-            admin.payments.index.url({
-                query: { month: `${year}-${monthPadded}` },
-            }),
-            {},
-            {
-                preserveScroll: true,
-                preserveState: true,
-            },
-        );
+        const nextMonth = `${year}-${monthPadded}`;
+
+        setMonth(nextMonth);
+        setStudentPage(1);
+        syncUrl(tab, nextMonth);
     }
 
     const submitPayment: FormEventHandler = (e) => {
         e.preventDefault();
 
-        form.post(admin.payments.store.url(), {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
+        form.submit({
+            onSuccess: (response) => {
+                const updatedRow = response.data;
+
+                studentsQuery.setData((current) =>
+                    current === null
+                        ? current
+                        : {
+                              ...current,
+                              data: current.data.map((row) =>
+                                  row.enrollment_id === updatedRow.enrollment_id
+                                      ? updatedRow
+                                      : row,
+                              ),
+                          },
+                );
                 toast.success(t('admin.payments.paymentRegistered'));
                 closePaymentModal();
             },
@@ -248,7 +307,7 @@ export default function AdminPayments({
                     <div className="inline-flex gap-1 rounded-lg bg-muted/60 p-1 dark:bg-muted/30">
                         <button
                             type="button"
-                            onClick={() => setTab('alumnos')}
+                            onClick={() => changeTab('alumnos')}
                             className={cn(
                                 'rounded-md px-4 py-2 text-sm font-medium transition-colors',
                                 tab === 'alumnos'
@@ -260,7 +319,7 @@ export default function AdminPayments({
                         </button>
                         <button
                             type="button"
-                            onClick={() => setTab('mas')}
+                            onClick={() => changeTab('mas')}
                             className={cn(
                                 'rounded-md px-4 py-2 text-sm font-medium transition-colors',
                                 tab === 'mas'
@@ -335,131 +394,197 @@ export default function AdminPayments({
                                         {t('admin.payments.referenceMonthHint')}
                                     </p>
                                 </div>
+                                <Input
+                                    type="search"
+                                    className="sm:max-w-xs"
+                                    aria-label={t(
+                                        'admin.payments.searchStudents',
+                                    )}
+                                    placeholder={t(
+                                        'admin.payments.searchStudents',
+                                    )}
+                                    value={studentSearch}
+                                    onChange={(event) => {
+                                        setStudentSearch(event.target.value);
+                                        setStudentPage(1);
+                                    }}
+                                />
                             </div>
 
-                            <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-                                <table className="w-full min-w-[880px] caption-bottom border-collapse text-sm">
-                                    <thead>
-                                        <tr className="border-b border-sidebar-border/70">
-                                            <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                                {t(
-                                                    'admin.students.studentLabel',
-                                                )}
-                                            </th>
-                                            <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                                {t('common.course')}
-                                            </th>
-                                            <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                                {t('common.email')}
-                                            </th>
-                                            <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                                {t(
-                                                    'admin.payments.lastPayment',
-                                                )}
-                                            </th>
-                                            <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                                {t('admin.payments.inMonth')}
-                                            </th>
-                                            <th className="h-11 px-3 py-2 text-right align-middle font-medium text-muted-foreground">
-                                                {t('common.actions')}
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {rows.length === 0 ? (
-                                            <tr>
-                                                <td
-                                                    colSpan={6}
-                                                    className="px-3 py-8 text-center text-muted-foreground"
-                                                >
-                                                    {t(
-                                                        'admin.payments.noActiveEnrollments',
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ) : (
-                                            rows.map((row) => (
-                                                <tr
-                                                    key={row.enrollment_id}
-                                                    className="border-b border-sidebar-border/70 last:border-0"
-                                                >
-                                                    <td className="px-3 py-3 align-middle">
-                                                        <p className="font-medium">
-                                                            {row.student_name}
-                                                        </p>
-                                                        <Link
-                                                            href={admin.students.show.url(
-                                                                row.student_id,
-                                                            )}
-                                                            className="text-sm text-primary underline-offset-4 hover:underline"
-                                                        >
+                            <PanelQueryState
+                                query={studentsQuery}
+                                isEmpty={(result) => result.data.length === 0}
+                                empty={
+                                    <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+                                        {debouncedStudentSearch === ''
+                                            ? t(
+                                                  'admin.payments.noActiveEnrollments',
+                                              )
+                                            : t('common.noResults')}
+                                    </p>
+                                }
+                            >
+                                {(result) => (
+                                    <>
+                                        <div
+                                            className={cn(
+                                                '-mx-4 overflow-x-auto px-4 transition-opacity md:mx-0 md:px-0',
+                                                studentsQuery.isFetching &&
+                                                    'opacity-60',
+                                            )}
+                                        >
+                                            <table className="w-full min-w-[880px] caption-bottom border-collapse text-sm">
+                                                <thead>
+                                                    <tr className="border-b border-sidebar-border/70">
+                                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
                                                             {t(
-                                                                'admin.students.viewStudent',
+                                                                'admin.students.studentLabel',
                                                             )}
-                                                        </Link>
-                                                    </td>
-                                                    <td className="px-3 py-3 align-middle">
-                                                        {row.course_label}
-                                                    </td>
-                                                    <td className="max-w-[14rem] truncate px-3 py-3 align-middle">
-                                                        {row.student_email}
-                                                    </td>
-                                                    <td className="px-3 py-3 align-middle whitespace-nowrap">
-                                                        {formatDateEs(
-                                                            row.last_payment_at,
-                                                            emptyDateLabel,
-                                                        )}
-                                                    </td>
-                                                    <td className="px-3 py-3 align-middle whitespace-nowrap">
-                                                        {formatDateEs(
-                                                            row.last_payment_in_selected_month_at,
-                                                            emptyDateLabel,
-                                                        )}
-                                                    </td>
-                                                    <td className="px-3 py-3 text-right align-middle">
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger
-                                                                asChild
-                                                            >
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    className="gap-1"
-                                                                >
-                                                                    <MoreHorizontal className="size-4" />
-                                                                    {t(
-                                                                        'common.actions',
-                                                                    )}
-                                                                </Button>
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end">
-                                                                <DropdownMenuItem
-                                                                    onSelect={() =>
-                                                                        openPaymentModal(
-                                                                            row,
-                                                                        )
+                                                        </th>
+                                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                            {t('common.course')}
+                                                        </th>
+                                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                            {t('common.email')}
+                                                        </th>
+                                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                            {t(
+                                                                'admin.payments.lastPayment',
+                                                            )}
+                                                        </th>
+                                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                            {t(
+                                                                'admin.payments.inMonth',
+                                                            )}
+                                                        </th>
+                                                        <th className="h-11 px-3 py-2 text-right align-middle font-medium text-muted-foreground">
+                                                            {t(
+                                                                'common.actions',
+                                                            )}
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {result.data.map((row) => (
+                                                        <tr
+                                                            key={
+                                                                row.enrollment_id
+                                                            }
+                                                            className="border-b border-sidebar-border/70 last:border-0"
+                                                        >
+                                                            <td className="px-3 py-3 align-middle">
+                                                                <p className="font-medium">
+                                                                    {
+                                                                        row.student_name
                                                                     }
+                                                                </p>
+                                                                <Link
+                                                                    href={admin.students.show.url(
+                                                                        row.student_id,
+                                                                    )}
+                                                                    className="text-sm text-primary underline-offset-4 hover:underline"
                                                                 >
                                                                     {t(
-                                                                        'admin.payments.registerPayment',
+                                                                        'admin.students.viewStudent',
                                                                     )}
-                                                                </DropdownMenuItem>
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
-                                                    </td>
-                                                </tr>
-                                            ))
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
+                                                                </Link>
+                                                            </td>
+                                                            <td className="px-3 py-3 align-middle">
+                                                                {
+                                                                    row.course_label
+                                                                }
+                                                            </td>
+                                                            <td className="max-w-[14rem] truncate px-3 py-3 align-middle">
+                                                                {
+                                                                    row.student_email
+                                                                }
+                                                            </td>
+                                                            <td className="px-3 py-3 align-middle whitespace-nowrap">
+                                                                {formatDateEs(
+                                                                    row.last_payment_at,
+                                                                    emptyDateLabel,
+                                                                )}
+                                                            </td>
+                                                            <td className="px-3 py-3 align-middle whitespace-nowrap">
+                                                                {formatDateEs(
+                                                                    row.last_payment_in_selected_month_at,
+                                                                    emptyDateLabel,
+                                                                )}
+                                                            </td>
+                                                            <td className="px-3 py-3 text-right align-middle">
+                                                                <DropdownMenu>
+                                                                    <DropdownMenuTrigger
+                                                                        asChild
+                                                                    >
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            className="gap-1"
+                                                                        >
+                                                                            <MoreHorizontal className="size-4" />
+                                                                            {t(
+                                                                                'common.actions',
+                                                                            )}
+                                                                        </Button>
+                                                                    </DropdownMenuTrigger>
+                                                                    <DropdownMenuContent align="end">
+                                                                        <DropdownMenuItem
+                                                                            onSelect={() =>
+                                                                                openPaymentModal(
+                                                                                    row,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            {t(
+                                                                                'admin.payments.registerPayment',
+                                                                            )}
+                                                                        </DropdownMenuItem>
+                                                                    </DropdownMenuContent>
+                                                                </DropdownMenu>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <PanelPagination
+                                            meta={result.meta}
+                                            onPageChange={setStudentPage}
+                                            disabled={studentsQuery.isFetching}
+                                        />
+                                    </>
+                                )}
+                            </PanelQueryState>
                         </>
                     ) : (
                         <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-                            <p className="mb-3 text-sm text-muted-foreground">
-                                {t('admin.payments.preRegisteredDescription')}
-                            </p>
+                            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <p className="text-sm text-muted-foreground">
+                                    {t(
+                                        'admin.payments.preRegisteredDescription',
+                                    )}
+                                </p>
+                                {preRegistrationFilter === null ? (
+                                    <Input
+                                        type="search"
+                                        className="sm:max-w-xs"
+                                        aria-label={t(
+                                            'admin.payments.searchPreRegistrations',
+                                        )}
+                                        placeholder={t(
+                                            'admin.payments.searchPreRegistrations',
+                                        )}
+                                        value={preRegistrationSearch}
+                                        onChange={(event) => {
+                                            setPreRegistrationSearch(
+                                                event.target.value,
+                                            );
+                                            setPreRegistrationPage(1);
+                                        }}
+                                    />
+                                ) : null}
+                            </div>
                             {preRegistrationFilter !== null ? (
                                 <div className="mb-3 flex items-center gap-2 rounded-md border border-sidebar-border/70 bg-muted/40 px-3 py-2 text-sm">
                                     <span className="text-muted-foreground">
@@ -471,89 +596,114 @@ export default function AdminPayments({
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() =>
-                                            setPreRegistrationFilter(null)
-                                        }
+                                        onClick={() => {
+                                            setPreRegistrationFilter(null);
+                                            setPreRegistrationPage(1);
+                                        }}
                                     >
                                         {t('admin.payments.showAll')}
                                     </Button>
                                 </div>
                             ) : null}
-                            <table className="w-full min-w-[640px] caption-bottom border-collapse text-sm">
-                                <thead>
-                                    <tr className="border-b border-sidebar-border/70">
-                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                            {t('common.name')}
-                                        </th>
-                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                            {t('common.email')}
-                                        </th>
-                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                            {t('common.phone')}
-                                        </th>
-                                        <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
-                                            {t('common.country')}
-                                        </th>
-                                        <th className="h-11 px-3 py-2 text-right align-middle font-medium text-muted-foreground">
-                                            {t('common.action')}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {visiblePreRegistrations.length === 0 ? (
-                                        <tr>
-                                            <td
-                                                colSpan={5}
-                                                className="px-3 py-8 text-center text-muted-foreground"
-                                            >
-                                                {t(
-                                                    'admin.payments.noPreRegistrations',
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        visiblePreRegistrations.map((pr) => (
-                                            <tr
-                                                key={pr.id}
-                                                className="border-b border-sidebar-border/70 last:border-0"
-                                            >
-                                                <td className="px-3 py-3 align-middle font-medium">
-                                                    {pr.name}
-                                                </td>
-                                                <td className="max-w-[14rem] truncate px-3 py-3 align-middle">
-                                                    {pr.email}
-                                                </td>
-                                                <td className="px-3 py-3 align-middle whitespace-nowrap">
-                                                    {pr.phone ??
-                                                        t('common.emDash')}
-                                                </td>
-                                                <td className="px-3 py-3 align-middle whitespace-nowrap">
-                                                    {pr.country_label ??
-                                                        t('common.emDash')}
-                                                </td>
-                                                <td className="px-3 py-3 text-right align-middle">
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        size="sm"
-                                                        asChild
+                            <PanelQueryState
+                                query={preRegistrationsQuery}
+                                isEmpty={(result) => result.data.length === 0}
+                                empty={
+                                    <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+                                        {debouncedPreRegistrationSearch === ''
+                                            ? t(
+                                                  'admin.payments.noPreRegistrations',
+                                              )
+                                            : t('common.noResults')}
+                                    </p>
+                                }
+                            >
+                                {(result) => (
+                                    <>
+                                        <table
+                                            className={cn(
+                                                'w-full min-w-[640px] caption-bottom border-collapse text-sm transition-opacity',
+                                                preRegistrationsQuery.isFetching &&
+                                                    'opacity-60',
+                                            )}
+                                        >
+                                            <thead>
+                                                <tr className="border-b border-sidebar-border/70">
+                                                    <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                        {t('common.name')}
+                                                    </th>
+                                                    <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                        {t('common.email')}
+                                                    </th>
+                                                    <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                        {t('common.phone')}
+                                                    </th>
+                                                    <th className="h-11 px-3 py-2 text-left align-middle font-medium text-muted-foreground">
+                                                        {t('common.country')}
+                                                    </th>
+                                                    <th className="h-11 px-3 py-2 text-right align-middle font-medium text-muted-foreground">
+                                                        {t('common.action')}
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {result.data.map((pr) => (
+                                                    <tr
+                                                        key={pr.id}
+                                                        className="border-b border-sidebar-border/70 last:border-0"
                                                     >
-                                                        <Link
-                                                            href={admin.preRegistrations.enroll.create.url(
-                                                                pr.id,
-                                                            )}
-                                                        >
-                                                            {t(
-                                                                'admin.payments.enroll',
-                                                            )}
-                                                        </Link>
-                                                    </Button>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
+                                                        <td className="px-3 py-3 align-middle font-medium">
+                                                            {pr.name}
+                                                        </td>
+                                                        <td className="max-w-[14rem] truncate px-3 py-3 align-middle">
+                                                            {pr.email}
+                                                        </td>
+                                                        <td className="px-3 py-3 align-middle whitespace-nowrap">
+                                                            {pr.phone ??
+                                                                t(
+                                                                    'common.emDash',
+                                                                )}
+                                                        </td>
+                                                        <td className="px-3 py-3 align-middle whitespace-nowrap">
+                                                            {pr.country_label ??
+                                                                t(
+                                                                    'common.emDash',
+                                                                )}
+                                                        </td>
+                                                        <td className="px-3 py-3 text-right align-middle">
+                                                            <Button
+                                                                type="button"
+                                                                variant="secondary"
+                                                                size="sm"
+                                                                asChild
+                                                            >
+                                                                <Link
+                                                                    href={admin.preRegistrations.enroll.create.url(
+                                                                        pr.id,
+                                                                    )}
+                                                                >
+                                                                    {t(
+                                                                        'admin.payments.enroll',
+                                                                    )}
+                                                                </Link>
+                                                            </Button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                        <PanelPagination
+                                            meta={result.meta}
+                                            onPageChange={
+                                                setPreRegistrationPage
+                                            }
+                                            disabled={
+                                                preRegistrationsQuery.isFetching
+                                            }
+                                        />
+                                    </>
+                                )}
+                            </PanelQueryState>
                         </div>
                     )}
                 </div>
@@ -741,22 +891,6 @@ export default function AdminPayments({
                                 />
                                 <InputError message={form.errors.notes} />
                             </div>
-
-                            <input
-                                type="hidden"
-                                name="student_id"
-                                value={form.data.student_id || ''}
-                            />
-                            <input
-                                type="hidden"
-                                name="course_id"
-                                value={form.data.course_id || ''}
-                            />
-                            <input
-                                type="hidden"
-                                name="return_month"
-                                value={form.data.return_month}
-                            />
                         </div>
 
                         <DialogFooter className="gap-2 sm:gap-0">
