@@ -1,10 +1,12 @@
 <?php
 
 use App\Enums\PlatformAbility;
+use App\Http\Controllers\Api\Panel\V1\EnrollmentController as PanelEnrollmentController;
 use App\Http\Controllers\Api\Panel\V1\MeController as PanelMeController;
 use App\Http\Controllers\Api\Panel\V1\OptionController as PanelOptionController;
 use App\Http\Controllers\Api\Panel\V1\PaymentController as PanelPaymentController;
 use App\Http\Controllers\Api\Panel\V1\PreRegistrationController as PanelPreRegistrationController;
+use App\Http\Controllers\Api\Panel\V1\StudentController as PanelStudentController;
 use App\Http\Controllers\Api\Review\ReviewAuthController;
 use App\Http\Controllers\Api\Review\ReviewQuizController;
 use App\Http\Controllers\Api\Review\ReviewSessionController;
@@ -160,5 +162,12 @@ Route::prefix('panel/v1')
                 ->name('payments.store');
             Route::get('pre-registrations', [PanelPreRegistrationController::class, 'index'])
                 ->name('pre-registrations.index');
+        });
+
+        Route::middleware('ability:'.PlatformAbility::Students->value)->group(function (): void {
+            Route::get('enrollments', [PanelEnrollmentController::class, 'index'])
+                ->name('enrollments.index');
+            Route::get('students/{student}', [PanelStudentController::class, 'show'])
+                ->name('students.show');
         });
     });
