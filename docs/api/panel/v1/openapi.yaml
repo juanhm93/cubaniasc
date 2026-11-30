@@ -21,7 +21,7 @@ info:
       `per_page` máximo 50.
     - Errores siempre en JSON: 401 sin autenticar, 403 sin acceso, 422 validación, 429 límite
       (120 peticiones por minuto por usuario).
-    - Places, teachers y courses se limitan a la empresa del usuario.
+    - Places, teachers, courses y enrollments se limitan a la empresa del usuario.
 servers:
   - url: https://cubaniasc.com/api/panel/v1
     description: Producción
@@ -239,6 +239,88 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /enrollments:
+    get:
+      summary: Matrículas (tabla de alumnos)
+      description: |
+        Requiere `students`. Una fila por inscripción en un curso de la empresa del usuario,
+        de la más reciente a la más antigua. Los alumnos eliminados no aparecen.
+      operationId: panelEnrollments
+      tags: [Alumnos]
+      parameters:
+        - name: course_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: level_id
+          in: query
+          description: Nivel actual del curso.
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          description: '`active` o `inactive` (completadas y bajas).'
+          schema:
+            type: string
+            enum: [active, inactive]
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Matrículas paginadas. `search` busca por nombre o correo del alumno.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/StudentEnrollmentRow'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{student}:
+    get:
+      summary: Ficha del alumno
+      description: Requiere `students` (`StudentPolicy::view`). Incluye sus matrículas, de la más reciente a la más antigua.
+      operationId: panelStudent
+      tags: [Alumnos]
+      parameters:
+        - name: student
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: El alumno.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Student'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe o fue eliminado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   parameters:
     Search:
@@ -482,3 +564,55 @@ components:
         email: { type: string }
         phone: { type: [string, 'null'] }
         country_label: { type: [string, 'null'] }
+    StudentEnrollmentRow:
+      type: object
+      required: [id, student_id, student_name, student_email, course_id, course_label, level_name, status]
+      properties:
+        id:
+          type: integer
+          description: Id de la inscripción.
+        student_id: { type: integer }
+        student_name: { type: string }
+        student_email: { type: string }
+        course_id: { type: integer }
+        course_label:
+          type: string
+          description: Nivel actual del curso o "Curso #id".
+        level_name: { type: [string, 'null'] }
+        status:
+          $ref: '#/components/schemas/EnrollmentStatus'
+    EnrollmentStatus:
+      type: string
+      enum: [active, completed, withdrawn]
+    Student:
+      type: object
+      required: [id, name, email, dni, birthday, phone, address, city, state, zip, country, emergency_contact_name, emergency_contact_phone, enrollments]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        dni: { type: [string, 'null'] }
+        birthday:
+          type: [string, 'null']
+          format: date
+        phone: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        city: { type: [string, 'null'] }
+        state: { type: [string, 'null'] }
+        zip: { type: [string, 'null'] }
+        country: { type: [string, 'null'] }
+        emergency_contact_name: { type: [string, 'null'] }
+        emergency_contact_phone: { type: [string, 'null'] }
+        enrollments:
+          type: array
+          items:
+            type: object
+            required: [id, course_id, course_label, status]
+            properties:
+              id: { type: integer }
+              course_id: { type: integer }
+              course_label:
+                type: string
+                description: Nivel actual del curso o "Curso #id".
+              status:
+                $ref: '#/components/schemas/EnrollmentStatus'

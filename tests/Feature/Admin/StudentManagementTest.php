@@ -66,7 +66,8 @@ class StudentManagementTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/students/show')
                 ->where('canUpdateEmail', true)
-                ->where('student.id', $student->id));
+                ->where('studentId', $student->id)
+                ->missing('student'));
     }
 
     public function test_admin_staff_show_page_does_not_allow_email_updates(): void
@@ -245,11 +246,9 @@ class StudentManagementTest extends TestCase
         $this->delete(route('admin.students.destroy', $student))
             ->assertRedirect(route('admin.students.index'));
 
-        $this->get(route('admin.students.index'))
+        $this->getJson(route('panel.v1.enrollments.index'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('enrollments.total', 0)
-                ->has('enrollments.data', 0));
+            ->assertJsonPath('meta.total', 0);
 
         $this->get(route('admin.students.show', $student))->assertNotFound();
     }

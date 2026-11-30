@@ -53,78 +53,23 @@ class StudentIndexTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/students/index')
-                ->has('enrollments')
-                ->has('filters')
-                ->has('courseOptions')
-                ->has('levelOptions')
+                ->missing('enrollments')
+                ->missing('courseOptions')
+                ->missing('levelOptions')
                 ->where('canDeleteStudents', true));
     }
 
-    public function test_students_index_paginates_twenty_per_page(): void
+    public function test_students_index_passes_the_query_filters_to_the_page(): void
     {
-        $role = Role::factory()->create(['slug' => 'admin']);
-        $admin = User::factory()->create([
-            'status' => 'active',
-            'role_id' => $role->id,
-        ]);
+        $this->actingAs($this->createUserWithRole('admin'));
 
-        $course = Course::factory()->create([
-            'company_id' => $admin->company_id,
-            'user_id' => $admin->id,
-        ]);
-
-        foreach (range(1, 25) as $i) {
-            $student = Student::factory()->create();
-            Enrollment::factory()->create([
-                'course_id' => $course->id,
-                'student_id' => $student->id,
-            ]);
-        }
-
-        $this->actingAs($admin);
-
-        $this->get(route('admin.students.index'))
+        $this->get(route('admin.students.index', ['course_id' => 3, 'status' => 'active', 'search' => 'ana']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('enrollments.data', 20)
-                ->where('enrollments.per_page', 20)
-                ->where('enrollments.total', 25));
-    }
-
-    public function test_admin_can_filter_enrollments_by_course(): void
-    {
-        $role = Role::factory()->create(['slug' => 'admin']);
-        $admin = User::factory()->create([
-            'status' => 'active',
-            'role_id' => $role->id,
-        ]);
-
-        $courseA = Course::factory()->create([
-            'company_id' => $admin->company_id,
-            'user_id' => $admin->id,
-        ]);
-
-        $courseB = Course::factory()->create([
-            'company_id' => $admin->company_id,
-            'user_id' => $admin->id,
-        ]);
-
-        Enrollment::factory()->create([
-            'course_id' => $courseA->id,
-            'student_id' => Student::factory()->create()->id,
-        ]);
-
-        Enrollment::factory()->create([
-            'course_id' => $courseB->id,
-            'student_id' => Student::factory()->create()->id,
-        ]);
-
-        $this->actingAs($admin);
-
-        $this->get(route('admin.students.index', ['course_id' => $courseA->id]))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('enrollments.data', 1));
+                ->where('filters.course_id', '3')
+                ->where('filters.level_id', null)
+                ->where('filters.status', 'active')
+                ->where('filters.search', 'ana'));
     }
 
     public function test_admin_can_store_enrollment_from_enroll_page(): void
