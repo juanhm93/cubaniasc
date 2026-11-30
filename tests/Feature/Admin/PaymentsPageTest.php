@@ -115,7 +115,7 @@ class PaymentsPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/students/show')
-                ->has('student')
+                ->where('studentId', $enrollment->student_id)
                 ->where('canUpdateEmail', true));
     }
 }

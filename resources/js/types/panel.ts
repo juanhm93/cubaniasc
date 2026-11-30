@@ -80,3 +80,38 @@ export type PreRegistrationRow = {
     phone: string | null;
     country_label: string | null;
 };
+
+export type EnrollmentStatus = 'active' | 'completed' | 'withdrawn';
+
+export type StudentEnrollmentRow = {
+    id: number;
+    student_id: number;
+    student_name: string;
+    student_email: string;
+    course_id: number;
+    course_label: string;
+    level_name: string | null;
+    status: EnrollmentStatus;
+};
+
+export type PanelStudent = {
+    id: number;
+    name: string;
+    email: string;
+    dni: string | null;
+    birthday: string | null;
+    phone: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    zip: string | null;
+    country: string | null;
+    emergency_contact_name: string | null;
+    emergency_contact_phone: string | null;
+    enrollments: {
+        id: number;
+        course_id: number;
+        course_label: string;
+        status: EnrollmentStatus;
+    }[];
+};

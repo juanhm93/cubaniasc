@@ -499,7 +499,10 @@
             "backToList": "Volver al listado",
             "noCoursesInAcademy": "No hay cursos en la academia.",
             "noStudentsYet": "Aún no hay alumnos registrados.",
-            "enrollInCourse": "Inscribir en el curso"
+            "enrollInCourse": "Inscribir en el curso",
+            "statusActive": "Activo",
+            "statusCompleted": "Completado",
+            "statusWithdrawn": "Baja"
         },
         "courses": {
             "title": "Cursos",
