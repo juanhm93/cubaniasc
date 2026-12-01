@@ -35,9 +35,10 @@ import type {
  * Steps that run against the clock: when the timer reaches zero the panel moves to `expired`.
  */
 export const TIMED_STEPS: ReviewStep[] = [
+    'quiz-prompt',
+    'quiz',
     'figures-select',
     'figures-review',
-    'quiz',
 ];
 
 /**
@@ -164,6 +165,17 @@ export function useReviewPanel() {
         setStep('songs');
     }, []);
 
+    const goToFigureSelection = useCallback(async (sessionId: number) => {
+        const options = await fetchFigureOptions(sessionId);
+        setSelectedFigureIds([]);
+        setFigureOptions(options);
+        setStep('figures-select');
+    }, []);
+
+    /**
+     * The quiz opens the session: once it has no questions left the panel moves on to
+     * choosing the figures.
+     */
     const goToNextQuestion = useCallback(
         async (sessionId: number) => {
             const question = await fetchNextQuizQuestion(sessionId);
@@ -172,7 +184,8 @@ export function useReviewPanel() {
             setSelectedOptionId(null);
 
             if (question === null) {
-                await goToSongs(sessionId);
+                setQuizItem(null);
+                await goToFigureSelection(sessionId);
 
                 return;
             }
@@ -180,12 +193,38 @@ export function useReviewPanel() {
             setQuizItem(question);
             setStep('quiz');
         },
-        [goToSongs],
+        [goToFigureSelection],
+    );
+
+    /**
+     * The quiz is optional: when it still has questions the panel asks whether to take it
+     * (the next question is already loaded for the "yes"). The answer is not stored, so
+     * a reload asks again.
+     */
+    const offerQuiz = useCallback(
+        async (sessionId: number) => {
+            const question = await fetchNextQuizQuestion(sessionId);
+
+            setQuizFeedback(null);
+            setSelectedOptionId(null);
+
+            if (question === null) {
+                setQuizItem(null);
+                await goToFigureSelection(sessionId);
+
+                return;
+            }
+
+            setQuizItem(question);
+            setStep('quiz-prompt');
+        },
+        [goToFigureSelection],
     );
 
     /**
      * Puts the panel on the step that matches the server state, so a reload or a second
-     * device resumes the same session instead of starting over.
+     * device resumes the same session instead of starting over. Order: quiz (optional) →
+     * figures → songs.
      */
     const resumeSession = useCallback(
         async (active: ReviewSession) => {
@@ -197,23 +236,22 @@ export function useReviewPanel() {
                 return;
             }
 
-            if ((active.selected_figures ?? []).length === 0) {
-                setFigureOptions(await fetchFigureOptions(active.id));
-                setStep('figures-select');
+            if ((active.selected_figures ?? []).length > 0) {
+                setReviewFigureIndex(0);
+                setStep('figures-review');
 
                 return;
             }
 
-            if ((active.quiz_answered_count ?? 0) > 0) {
-                await goToNextQuestion(active.id);
+            if ((active.quiz_answered_count ?? 0) < active.quiz_max) {
+                await offerQuiz(active.id);
 
                 return;
             }
 
-            setReviewFigureIndex(0);
-            setStep('figures-review');
+            await goToFigureSelection(active.id);
         },
-        [applySession, goToNextQuestion],
+        [applySession, goToFigureSelection, offerQuiz],
     );
 
     /**
@@ -379,7 +417,7 @@ export function useReviewPanel() {
             }
 
             if (figureOptions.length === 0) {
-                await goToNextQuestion(session.id);
+                await goToSongs(session.id);
 
                 return;
             }
@@ -416,7 +454,7 @@ export function useReviewPanel() {
                 return;
             }
 
-            await goToNextQuestion(session.id);
+            await goToSongs(session.id);
         });
 
     const answerQuiz = (optionId: number) =>
@@ -449,6 +487,22 @@ export function useReviewPanel() {
             }
 
             await goToNextQuestion(session.id);
+        });
+
+    /** "Yes" to the quiz prompt: the first question is already loaded. */
+    const acceptQuiz = () => {
+        setStep('quiz');
+    };
+
+    /** "No" to the quiz prompt: straight to the figures. Nothing is stored. */
+    const declineQuiz = () =>
+        run(async () => {
+            if (!session) {
+                return;
+            }
+
+            setQuizItem(null);
+            await goToFigureSelection(session.id);
         });
 
     const showSongs = () =>
@@ -521,6 +575,8 @@ export function useReviewPanel() {
         continueFigureReview,
         answerQuiz,
         continueQuiz,
+        acceptQuiz,
+        declineQuiz,
         figureSelectionCount,
         showSongs,
         finishSession,

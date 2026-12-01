@@ -13,6 +13,10 @@ use App\Models\ReviewSession;
 use App\Repositories\Review\QuizRepository;
 use InvalidArgumentException;
 
+/**
+ * The quiz opens the review and is optional: the client asks the student whether to take
+ * it (the answer is not stored) and can go straight to the figures.
+ */
 final class QuizGeneratorService
 {
     public function __construct(
@@ -73,6 +77,15 @@ final class QuizGeneratorService
         }
 
         return $this->quiz->recordAnswer($session, $quizItem, $quizOption, now());
+    }
+
+    /**
+     * Whether the quiz has nothing left: every question answered or no questions left in
+     * the pool (also when the timer ran out).
+     */
+    public function isOver(ReviewSession $session): bool
+    {
+        return $this->nextQuestion($session) === null;
     }
 
     public function correctOptionId(QuizItem $quizItem): ?int

@@ -172,7 +172,29 @@ class ReviewApiTest extends TestCase
         $wrong = QuizOption::factory()->for($quizItem)->create();
         $client = $this->actingAsAppStudent($student);
 
-        $sessionId = $client->postJson(route('v1.review.sessions.store'))->assertCreated()->json('data.id');
+        $sessionId = $client->postJson(route('v1.review.sessions.store'))
+            ->assertCreated()
+            ->assertJsonPath('data.next_step', 'quiz')
+            ->json('data.id');
+
+        $question = $client->getJson(route('v1.review.sessions.quiz.next', $sessionId))
+            ->assertOk()
+            ->assertJsonPath('data.id', $quizItem->id)
+            ->assertJsonCount(2, 'data.options')
+            ->json('data');
+        $this->assertSame(['id', 'description'], array_keys($question['options'][0]));
+
+        $client->postJson(route('v1.review.sessions.quiz.answer', ['session' => $sessionId, 'item' => $quizItem->id]), [
+            'quiz_option_id' => $wrong->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.is_correct', false)
+            ->assertJsonPath('data.correct_option_id', $correct->id)
+            ->assertJsonPath('data.answered_count', 1)
+            ->assertJsonPath('data.quiz_max', ReviewSessionService::MAX_QUIZ_QUESTIONS);
+
+        $client->getJson(route('v1.review.sessions.quiz.next', $sessionId))->assertOk()->assertJsonPath('data', null);
+        $client->getJson(route('v1.review.sessions.show', $sessionId))->assertJsonPath('data.next_step', 'select_figures');
 
         $options = $client->getJson(route('v1.review.sessions.figure-options', $sessionId))
             ->assertOk()
@@ -195,25 +217,6 @@ class ReviewApiTest extends TestCase
         $client->postJson(route('v1.review.sessions.figures.view', ['session' => $sessionId, 'figure' => $options[2]['id']]))
             ->assertNotFound();
         $this->assertSame(1, StudentFigureView::query()->where('student_id', $student->id)->count());
-
-        $question = $client->getJson(route('v1.review.sessions.quiz.next', $sessionId))
-            ->assertOk()
-            ->assertJsonPath('data.id', $quizItem->id)
-            ->assertJsonCount(2, 'data.options')
-            ->json('data');
-        $this->assertSame(['id', 'description'], array_keys($question['options'][0]));
-
-        $client->postJson(route('v1.review.sessions.quiz.answer', ['session' => $sessionId, 'item' => $quizItem->id]), [
-            'quiz_option_id' => $wrong->id,
-        ])
-            ->assertOk()
-            ->assertJsonPath('data.is_correct', false)
-            ->assertJsonPath('data.correct_option_id', $correct->id)
-            ->assertJsonPath('data.answered_count', 1)
-            ->assertJsonPath('data.quiz_max', ReviewSessionService::MAX_QUIZ_QUESTIONS);
-
-        $client->getJson(route('v1.review.sessions.show', $sessionId))->assertJsonPath('data.next_step', 'quiz');
-        $client->getJson(route('v1.review.sessions.quiz.next', $sessionId))->assertOk()->assertJsonPath('data', null);
 
         $songs = $client->getJson(route('v1.review.sessions.songs', $sessionId))
             ->assertOk()
@@ -428,16 +431,15 @@ class ReviewApiTest extends TestCase
             ->assertJsonPath('message', 'Elige y repasa tus figuras antes de terminar el repaso.');
     }
 
-    public function test_next_step_moves_to_the_quiz_when_the_figures_were_skipped(): void
+    public function test_next_step_stays_on_the_quiz_while_questions_remain(): void
     {
         [$student, $level] = $this->createEnrolledStudent();
         $session = $this->createActiveSession($student, $level);
-        $quizItem = QuizItem::factory()->for($level)->create();
-        $option = QuizOption::factory()->for($quizItem)->create();
+        [$answered] = QuizItem::factory()->count(2)->for($level)->create()->all();
         ReviewQuizResponse::factory()->create([
             'review_session_id' => $session->id,
-            'quiz_item_id' => $quizItem->id,
-            'quiz_option_id' => $option->id,
+            'quiz_item_id' => $answered->id,
+            'quiz_option_id' => QuizOption::factory()->for($answered)->create()->id,
         ]);
 
         $this->actingAsAppStudent($student)
@@ -446,10 +448,21 @@ class ReviewApiTest extends TestCase
             ->assertJsonPath('data.quiz_answered_count', 1);
     }
 
-    public function test_next_step_is_songs_once_the_question_limit_is_reached(): void
+    public function test_next_step_skips_the_quiz_when_there_are_no_questions(): void
     {
         [$student, $level] = $this->createEnrolledStudent();
         $session = $this->createActiveSession($student, $level);
+
+        $this->actingAsAppStudent($student)
+            ->getJson(route('v1.review.sessions.show', $session))
+            ->assertJsonPath('data.next_step', 'select_figures');
+    }
+
+    public function test_next_step_moves_to_the_figures_once_the_question_limit_is_reached(): void
+    {
+        [$student, $level] = $this->createEnrolledStudent();
+        $session = $this->createActiveSession($student, $level);
+        QuizItem::factory()->for($level)->create();
 
         QuizItem::factory()->count(ReviewSessionService::MAX_QUIZ_QUESTIONS)->for($level)->create()
             ->each(function (QuizItem $item) use ($session): void {
@@ -463,7 +476,42 @@ class ReviewApiTest extends TestCase
 
         $this->actingAsAppStudent($student)
             ->getJson(route('v1.review.sessions.show', $session))
-            ->assertJsonPath('data.next_step', 'songs');
+            ->assertJsonPath('data.next_step', 'select_figures');
+    }
+
+    public function test_next_step_is_review_figures_once_figures_were_chosen_even_with_questions_left(): void
+    {
+        [$student, $level] = $this->createEnrolledStudent();
+        $session = $this->createActiveSession($student, $level);
+        QuizItem::factory()->for($level)->create();
+        $session->figures()->attach(LevelContent::factory()->for($level)->create()->id, ['selected_by_student' => true]);
+
+        $this->actingAsAppStudent($student)
+            ->getJson(route('v1.review.sessions.show', $session))
+            ->assertJsonPath('data.next_step', 'review_figures');
+    }
+
+    public function test_student_can_decline_the_quiz_and_go_straight_to_the_figures(): void
+    {
+        [$student, $level] = $this->createEnrolledStudent();
+        LevelContent::factory()->count(4)->for($level)->create();
+        QuizItem::factory()->for($level)->create();
+        $session = $this->createActiveSession($student, $level);
+        $client = $this->actingAsAppStudent($student);
+
+        $client->getJson(route('v1.review.sessions.show', $session))->assertJsonPath('data.next_step', 'quiz');
+
+        $optionIds = array_column($client->getJson(route('v1.review.sessions.figure-options', $session))
+            ->assertOk()
+            ->json('data'), 'id');
+
+        $client->postJson(route('v1.review.sessions.figures.store', $session), [
+            'level_content_ids' => array_slice($optionIds, 0, 2),
+        ])->assertOk();
+
+        $client->getJson(route('v1.review.sessions.show', $session))
+            ->assertJsonPath('data.next_step', 'review_figures')
+            ->assertJsonPath('data.quiz_answered_count', 0);
     }
 
     public function test_a_student_cannot_use_another_students_session(): void

@@ -941,7 +941,7 @@
         "pageTitle": "Repaso",
         "title": "Tu repaso",
         "titleAccent": "de hoy",
-        "subtitle": "Figuras, quiz y música de tu nivel en una sesión corta.",
+        "subtitle": "Quiz, figuras y música de tu nivel en una sesión corta.",
         "signOut": "Cerrar sesión",
         "loading": "Cargando…",
         "identify": {
@@ -965,7 +965,7 @@
         "features": {
             "minutes": "{{count}} min",
             "figures": "2 figuras",
-            "quiz": "Quiz",
+            "quiz": "Quiz opcional",
             "songs": "3 canciones"
         },
         "dashboard": {
@@ -1004,13 +1004,13 @@
             "counter": "{{count}}/{{total}} elegidas",
             "continue": "Repasar estas figuras",
             "saving": "Guardando…",
-            "empty": "Todavía no hay figuras cargadas para tu nivel. Puedes seguir con el quiz.",
-            "skip": "Seguir al quiz"
+            "empty": "Todavía no hay figuras cargadas para tu nivel. Puedes seguir con la música.",
+            "skip": "Seguir a la música"
         },
         "figureReview": {
             "counter": "Figura {{current}} de {{total}}",
             "next": "Siguiente figura",
-            "toQuiz": "Ir al quiz",
+            "toSongs": "Ir a la música",
             "saving": "Registrando…"
         },
         "player": {
@@ -1041,6 +1041,12 @@
             "loading": "Cargando pregunta…",
             "empty": "No hay más preguntas por ahora.",
             "continue": "Continuar"
+        },
+        "quizPrompt": {
+            "title": "¿Te animas al quiz?",
+            "body": "Unas preguntas rápidas para calentar. Si prefieres, pasamos directo a la acción con tus figuras.",
+            "accept": "Sí, me animo",
+            "decline": "No, a la acción"
         },
         "songs": {
             "title": "Canciones para practicar",

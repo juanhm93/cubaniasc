@@ -66,12 +66,12 @@ export function ReviewDashboard({
                         {t('review.features.minutes', { count: minutes })}
                     </li>
                     <li>
-                        <Footprints aria-hidden />
-                        {t('review.features.figures')}
-                    </li>
-                    <li>
                         <CircleHelp aria-hidden />
                         {t('review.features.quiz')}
+                    </li>
+                    <li>
+                        <Footprints aria-hidden />
+                        {t('review.features.figures')}
                     </li>
                     <li>
                         <Music aria-hidden />
