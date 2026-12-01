@@ -23,7 +23,8 @@ info:
       (120 peticiones por minuto por usuario).
     - Places, teachers, courses, enrollments y one-time-sessions se limitan a la empresa del usuario.
     - El catálogo de contenido (`dance-types`, `levels`, `level-contents`) es común a todas las empresas;
-      eliminar estilos, niveles o figuras queda para owner y `admin`.
+      eliminar estilos, niveles o figuras queda para owner y `admin`. Lo mismo la música del repaso
+      (`recommended-songs`).
 servers:
   - url: https://cubaniasc.com/api/panel/v1
     description: Producción
@@ -1221,6 +1222,51 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /recommended-songs:
+    get:
+      summary: Música del repaso
+      description: |
+        Requiere `content`. Canciones que se recomiendan en el repaso, por título, con sus niveles
+        y los datos del archivo del bucket. El catálogo de niveles del formulario sale de
+        `options/levels`. Crear, editar y eliminar siguen en las rutas web del panel, y el audio
+        se escucha o descarga con URLs firmadas.
+      operationId: panelRecommendedSongs
+      tags: [Música del repaso]
+      parameters:
+        - name: level_id
+          in: query
+          description: Solo las canciones recomendadas en ese nivel.
+          schema:
+            type: integer
+        - name: is_active
+          in: query
+          description: '`1` solo activas, `0` solo inactivas.'
+          schema:
+            type: integer
+            enum: [0, 1]
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Canciones paginadas. `search` busca en título y artista.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RecommendedSong'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 components:
   parameters:
     Course:
@@ -1861,6 +1907,33 @@ components:
           description: Enlace de YouTube.
         video_file:
           $ref: '#/components/schemas/FigureVideoFile'
+    RecommendedSong:
+      type: object
+      required: [id, title, artist, audio_file_path, audio, is_active, levels]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        artist: { type: string }
+        audio_file_path:
+          type: [string, 'null']
+          description: Clave del archivo en la carpeta de música del bucket; el formulario de edición la reenvía para conservarlo. `null` en canciones anteriores al bucket.
+        audio:
+          type: object
+          required: [available, format, size_bytes, duration_seconds, version]
+          properties:
+            available: { type: boolean }
+            format: { type: [string, 'null'], examples: [mp3] }
+            size_bytes: { type: [integer, 'null'] }
+            duration_seconds: { type: [integer, 'null'] }
+            version:
+              type: integer
+              description: Sube cada vez que cambia el archivo.
+        is_active: { type: boolean }
+        levels:
+          type: array
+          description: Niveles en los que se recomienda, en el orden del catálogo.
+          items:
+            $ref: '#/components/schemas/Option'
     FigureVideoFile:
       type: object
       description: MP4 propio de la figura en el bucket privado. Nunca incluye la clave del objeto ni una URL.

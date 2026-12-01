@@ -37,6 +37,8 @@ Las que tenían enlace siguen en la tabla y salen en el panel con la insignia **
 
 Ruta `/admin/recommended-songs`, con la capacidad `content`.
 
+La página es una cáscara Inertia: el listado (búsqueda por título o artista, filtro por nivel y estado, paginado) sale de `GET /api/panel/v1/recommended-songs` y los niveles del formulario de `GET /api/panel/v1/options/levels`. Crear, editar y eliminar siguen siendo rutas web que redirigen; al terminar, la tabla se vuelve a pedir.
+
 1. **Añadir canción** y **Escoger del bucket** abren `SongLibraryDialog`: los archivos de la carpeta, con buscador que ignora mayúsculas y acentos.
 2. Al elegir un archivo se puede escuchar. Los que ya son otra canción aparecen deshabilitados.
 3. **Usar este archivo** prellena título y artista desde el nombre (`Artista - Título`, sin número de pista ni etiquetas como `(Official Video)`). Solo llena lo que esté vacío. Nombres como `01 - Track 1.mp3` no traen artista: lo escribe quien la crea.
