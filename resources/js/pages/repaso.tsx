@@ -168,6 +168,7 @@ export default function RepasoPage() {
                                     total={panel.selectedFigures.length}
                                     loading={panel.loading}
                                     onContinue={panel.continueFigureReview}
+                                    onPrevious={panel.previousFigureReview}
                                 />
                             ) : null}
 
