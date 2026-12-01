@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\Panel\V1\OneTimeSessionController as PanelOneTimeSe
 use App\Http\Controllers\Api\Panel\V1\OptionController as PanelOptionController;
 use App\Http\Controllers\Api\Panel\V1\PaymentController as PanelPaymentController;
 use App\Http\Controllers\Api\Panel\V1\PreRegistrationController as PanelPreRegistrationController;
+use App\Http\Controllers\Api\Panel\V1\RecommendedSongController as PanelRecommendedSongController;
 use App\Http\Controllers\Api\Panel\V1\StudentController as PanelStudentController;
 use App\Http\Controllers\Api\Review\ReviewAuthController;
 use App\Http\Controllers\Api\Review\ReviewQuizController;
@@ -207,6 +208,10 @@ Route::prefix('panel/v1')
                     Route::get('stream-url', [PanelLevelContentVideoController::class, 'streamUrl'])->name('stream-url');
                     Route::get('download', [PanelLevelContentVideoController::class, 'download'])->name('download');
                 });
+
+            // Review music (/admin/recommended-songs). Writes and the bucket's audio stay on the web routes.
+            Route::get('recommended-songs', [PanelRecommendedSongController::class, 'index'])
+                ->name('recommended-songs.index');
         });
 
         Route::middleware('ability:'.PlatformAbility::Payments->value)->group(function (): void {

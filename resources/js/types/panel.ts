@@ -201,3 +201,20 @@ export type CourseFigure = {
     video_url: string | null;
     covered: boolean;
 };
+
+export type RecommendedSongRow = {
+    id: number;
+    title: string;
+    artist: string;
+    /** Key of the file in the bucket; the edit form sends it back to keep the same file. */
+    audio_file_path: string | null;
+    audio: {
+        available: boolean;
+        format: string | null;
+        size_bytes: number | null;
+        duration_seconds: number | null;
+        version: number;
+    };
+    is_active: boolean;
+    levels: PanelOption[];
+};

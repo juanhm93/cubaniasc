@@ -6,59 +6,26 @@ use App\Actions\Songs\SaveRecommendedSong;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRecommendedSongRequest;
 use App\Http\Requests\UpdateRecommendedSongRequest;
-use App\Models\DanceType;
-use App\Models\Level;
 use App\Models\RecommendedSong;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class RecommendedSongController extends Controller
 {
     /**
-     * List the songs recommended in the review panel with their levels, and the level
-     * catalog grouped by dance type for the form.
+     * Shell of the review music list; songs load from `GET /api/panel/v1/recommended-songs`
+     * and the level catalog of the form and the filter from `options/levels`.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $songs = RecommendedSong::query()
-            ->with(['levels' => fn ($query) => $query->orderBy('sort_order')])
-            ->orderBy('title')
-            ->get()
-            ->map(fn (RecommendedSong $song): array => [
-                'id' => $song->id,
-                'title' => $song->title,
-                'artist' => $song->artist,
-                'audio_file_path' => $song->audio_file_path,
-                'audio' => $song->audio_file,
-                'is_active' => $song->is_active,
-                'levels' => $song->levels
-                    ->map(fn (Level $level): array => ['id' => $level->id, 'name' => $level->name])
-                    ->values()
-                    ->all(),
-            ])
-            ->values()
-            ->all();
-
-        $danceTypes = DanceType::query()
-            ->with(['levels' => fn ($query) => $query->orderBy('sort_order')])
-            ->orderBy('sort_order')
-            ->get()
-            ->map(fn (DanceType $danceType): array => [
-                'id' => $danceType->id,
-                'name' => $danceType->name,
-                'levels' => $danceType->levels
-                    ->map(fn (Level $level): array => ['id' => $level->id, 'name' => $level->name])
-                    ->values()
-                    ->all(),
-            ])
-            ->filter(fn (array $danceType): bool => $danceType['levels'] !== [])
-            ->values()
-            ->all();
-
         return Inertia::render('admin/recommended-songs/index', [
-            'songs' => $songs,
-            'danceTypes' => $danceTypes,
+            'filters' => [
+                'search' => $request->query('search'),
+                'level_id' => $request->query('level_id'),
+                'is_active' => $request->query('is_active'),
+            ],
         ]);
     }
 
