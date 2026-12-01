@@ -66,6 +66,18 @@ class Course extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * A user tied to a company only reaches that company's courses; one without company reaches all.
+     */
+    public function isManageableBy(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->company_id === null || (int) $this->company_id === (int) $user->company_id;
+    }
+
     public function level(): BelongsTo
     {
         return $this->belongsTo(Level::class);

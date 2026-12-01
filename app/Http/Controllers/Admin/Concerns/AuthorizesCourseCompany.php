@@ -14,9 +14,7 @@ trait AuthorizesCourseCompany
      */
     protected function authorizeCourseCompany(Request $request, Course $course): void
     {
-        $companyId = $request->user()?->company_id;
-
-        if ($companyId !== null && (int) $course->company_id !== (int) $companyId) {
+        if (! $course->isManageableBy($request->user())) {
             abort(403);
         }
     }
