@@ -178,10 +178,6 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
             ->middleware('owner')
             ->name('admin.courses.destroy');
         Route::post('admin/courses/{course}/advance-level', [CourseController::class, 'advanceLevel'])->name('admin.courses.advance-level');
-        Route::post('admin/courses/{course}/sessions/{courseSession}/attendance', [CourseController::class, 'storeAttendance'])
-            ->name('admin.courses.sessions.attendance.store');
-        Route::post('admin/courses/{course}/level-content-toggle', [CourseController::class, 'toggleCourseLevelContent'])
-            ->name('admin.courses.level-content-toggle');
         Route::patch('admin/courses/{course}/review-settings', CourseReviewSettingsController::class)
             ->name('admin.courses.review-settings.update');
     });

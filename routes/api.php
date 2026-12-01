@@ -1,6 +1,10 @@
 <?php
 
 use App\Enums\PlatformAbility;
+use App\Http\Controllers\Api\Panel\V1\CourseAttendanceController as PanelCourseAttendanceController;
+use App\Http\Controllers\Api\Panel\V1\CourseController as PanelCourseController;
+use App\Http\Controllers\Api\Panel\V1\CourseProgressController as PanelCourseProgressController;
+use App\Http\Controllers\Api\Panel\V1\CourseSessionController as PanelCourseSessionController;
 use App\Http\Controllers\Api\Panel\V1\EnrollmentController as PanelEnrollmentController;
 use App\Http\Controllers\Api\Panel\V1\MeController as PanelMeController;
 use App\Http\Controllers\Api\Panel\V1\OneTimeSessionController as PanelOneTimeSessionController;
@@ -168,6 +172,23 @@ Route::prefix('panel/v1')
         Route::get('one-time-sessions', [PanelOneTimeSessionController::class, 'index'])
             ->middleware('ability:'.PlatformAbility::OneTimeSessions->value)
             ->name('one-time-sessions.index');
+
+        // Course workspace: each block (header, roster, classes, attendance, figures) loads on its own.
+        Route::middleware('ability:'.PlatformAbility::Courses->value)
+            ->prefix('courses')
+            ->name('courses.')
+            ->group(function (): void {
+                Route::get('/', [PanelCourseController::class, 'index'])->name('index');
+                Route::get('{course}', [PanelCourseController::class, 'show'])->name('show');
+                Route::get('{course}/students', [PanelCourseController::class, 'students'])->name('students');
+                Route::get('{course}/students/{student}/attendance', [PanelCourseAttendanceController::class, 'student'])
+                    ->name('students.attendance');
+                Route::get('{course}/sessions', [PanelCourseSessionController::class, 'index'])->name('sessions.index');
+                Route::get('{course}/attendance', [PanelCourseAttendanceController::class, 'show'])->name('attendance.show');
+                Route::put('{course}/attendance', [PanelCourseAttendanceController::class, 'update'])->name('attendance.update');
+                Route::get('{course}/progress', [PanelCourseProgressController::class, 'show'])->name('progress.show');
+                Route::put('{course}/progress', [PanelCourseProgressController::class, 'update'])->name('progress.update');
+            });
 
         Route::middleware('ability:'.PlatformAbility::Students->value)->group(function (): void {
             Route::get('enrollments', [PanelEnrollmentController::class, 'index'])
