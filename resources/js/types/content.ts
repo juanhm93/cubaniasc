@@ -33,6 +33,11 @@ export type ContentLevel = {
     level_contents: FigureItem[];
 };
 
+/** A level as the panel API returns it on its own page: with its dance type. */
+export type ContentLevelDetail = ContentLevel & {
+    dance_type: { id: number; name: string };
+};
+
 export type DanceTypeCard = {
     id: number;
     name: string;

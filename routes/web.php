@@ -12,11 +12,6 @@ use App\Http\Controllers\Admin\PreRegistrationEnrollmentController;
 use App\Http\Controllers\Admin\RecommendedSongController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\UserRoleController;
-use App\Http\Controllers\Api\DanceTypeController as ApiDanceTypeController;
-use App\Http\Controllers\Api\LevelContentController;
-use App\Http\Controllers\Api\LevelContentVideoController;
-use App\Http\Controllers\Api\LevelController as ApiLevelController;
-use App\Http\Controllers\Api\LevelVideoLibraryController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\RecommendedSongAudioController;
 use App\Http\Controllers\ContentController;
@@ -90,49 +85,6 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
             ->name('admin.recommended-songs.destroy');
 
         Route::prefix('api')->name('api.')->group(function () {
-            Route::get('dance-types', [ApiDanceTypeController::class, 'index'])->name('dance-types.index');
-            Route::post('dance-types', [ApiDanceTypeController::class, 'store'])->name('dance-types.store');
-            Route::post('dance-types/reorder', [ApiDanceTypeController::class, 'reorder'])->name('dance-types.reorder');
-            Route::get('dance-types/{danceType}', [ApiDanceTypeController::class, 'show'])->name('dance-types.show');
-            Route::patch('dance-types/{danceType}', [ApiDanceTypeController::class, 'update'])->name('dance-types.update');
-            Route::delete('dance-types/{danceType}', [ApiDanceTypeController::class, 'destroy'])->name('dance-types.destroy');
-            Route::post('dance-types/{danceType}/levels/reorder', [ApiLevelController::class, 'reorder'])
-                ->name('dance-types.levels.reorder');
-
-            Route::get('levels', [ApiLevelController::class, 'index'])->name('levels.index');
-            Route::get('levels/{level}', [ApiLevelController::class, 'show'])->name('levels.show');
-            Route::post('levels', [ApiLevelController::class, 'store'])->name('levels.store');
-            Route::patch('levels/{level}', [ApiLevelController::class, 'update'])->name('levels.update');
-            Route::delete('levels/{level}', [ApiLevelController::class, 'destroy'])->name('levels.destroy');
-            Route::post('levels/{level}/contents', [LevelContentController::class, 'store'])
-                ->name('levels.contents.store');
-            Route::post('levels/{level}/contents/reorder', [LevelContentController::class, 'reorder'])
-                ->name('levels.contents.reorder');
-            Route::patch('level-contents/{levelContent}', [LevelContentController::class, 'update'])
-                ->name('level-contents.update');
-            Route::delete('level-contents/{levelContent}', [LevelContentController::class, 'destroy'])
-                ->name('level-contents.destroy');
-
-            // The figure's own MP4 in the R2 bucket. Browsers upload and download with signed URLs.
-            Route::post('level-contents/{levelContent}/video/upload-url', [LevelContentVideoController::class, 'uploadUrl'])
-                ->name('level-contents.video.upload-url');
-            Route::post('level-contents/{levelContent}/video', [LevelContentVideoController::class, 'store'])
-                ->name('level-contents.video.store');
-            Route::get('level-contents/{levelContent}/video/library', [LevelContentVideoController::class, 'library'])
-                ->name('level-contents.video.library');
-            Route::get('level-contents/{levelContent}/video/library/preview-url', [LevelContentVideoController::class, 'previewUrl'])
-                ->name('level-contents.video.preview-url');
-            Route::post('level-contents/{levelContent}/video/link', [LevelContentVideoController::class, 'link'])
-                ->name('level-contents.video.link');
-            Route::get('levels/{level}/video-library', [LevelVideoLibraryController::class, 'show'])
-                ->name('levels.video-library');
-            Route::delete('level-contents/{levelContent}/video', [LevelContentVideoController::class, 'destroy'])
-                ->name('level-contents.video.destroy');
-            Route::get('level-contents/{levelContent}/video/stream-url', [LevelContentVideoController::class, 'streamUrl'])
-                ->name('level-contents.video.stream-url');
-            Route::get('level-contents/{levelContent}/video/download', [LevelContentVideoController::class, 'download'])
-                ->name('level-contents.video.download');
-
             // The review's songs are files of one folder of the bucket. Players and downloads use signed URLs.
             Route::get('song-library', [RecommendedSongAudioController::class, 'library'])
                 ->name('song-library.index');

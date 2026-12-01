@@ -11,17 +11,15 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Shells of the content screens. The catalog itself (dance types, levels and figures)
+ * is read from the panel API (`/api/panel/v1/dance-types`).
+ */
 class ContentController extends Controller
 {
     public function index(Request $request): Response
     {
-        $danceTypes = DanceType::query()
-            ->withCount(DanceType::contentCounts())
-            ->orderBy('sort_order')
-            ->get();
-
         return Inertia::render('content/index', [
-            'danceTypes' => $danceTypes,
             'canDelete' => $this->canDelete($request),
             'contentHelpMode' => $this->contentHelpMode(),
         ]);
@@ -29,20 +27,8 @@ class ContentController extends Controller
 
     public function show(Request $request, DanceType $danceType): Response
     {
-        $danceType->load([
-            'levels' => function ($query): void {
-                $query->orderBy('sort_order')->with([
-                    'levelContents' => function ($query): void {
-                        $query->orderBy('sort_order');
-                    },
-                ]);
-            },
-        ]);
-
-        $danceType->loadCount(DanceType::contentCounts());
-
         return Inertia::render('content/show', [
-            'danceType' => $danceType,
+            'danceTypeId' => $danceType->id,
             'canDelete' => $this->canDelete($request),
             'contentHelpMode' => $this->contentHelpMode(),
         ]);
@@ -50,16 +36,9 @@ class ContentController extends Controller
 
     public function level(Request $request, DanceType $danceType, Level $level, FigureVideoStorage $figureVideos): Response
     {
-        $level->load([
-            'danceType',
-            'levelContents' => function ($query): void {
-                $query->orderBy('sort_order');
-            },
-        ]);
-
         return Inertia::render('content/level', [
-            'danceType' => $danceType,
-            'level' => $level,
+            'danceTypeId' => $danceType->id,
+            'levelId' => $level->id,
             'canDelete' => $this->canDelete($request),
             'contentHelpMode' => $this->contentHelpMode(),
             'figureVideo' => [

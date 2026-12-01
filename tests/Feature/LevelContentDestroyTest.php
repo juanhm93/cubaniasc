@@ -18,7 +18,7 @@ class LevelContentDestroyTest extends TestCase
         $level = Level::factory()->create();
         $content = LevelContent::factory()->for($level)->create();
 
-        $response = $this->deleteJson(route('api.level-contents.destroy', [
+        $response = $this->deleteJson(route('panel.v1.level-contents.destroy', [
             'levelContent' => $content->id,
         ]));
 
@@ -39,7 +39,7 @@ class LevelContentDestroyTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = $this->deleteJson(route('api.level-contents.destroy', [
+        $response = $this->deleteJson(route('panel.v1.level-contents.destroy', [
             'levelContent' => $content->id,
         ]));
 
@@ -64,7 +64,7 @@ class LevelContentDestroyTest extends TestCase
 
         $this->actingAs($user);
 
-        $this->deleteJson(route('api.level-contents.destroy', [
+        $this->deleteJson(route('panel.v1.level-contents.destroy', [
             'levelContent' => $content->id,
         ]))->assertForbidden();
 

@@ -37,8 +37,8 @@ class LevelContentVideoLibraryTest extends TestCase
     {
         $figure = $this->figureInLevel();
 
-        $this->getJson(route('api.level-contents.video.library', $figure))->assertUnauthorized();
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])->assertUnauthorized();
+        $this->getJson(route('panel.v1.level-contents.video.library', $figure))->assertUnauthorized();
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])->assertUnauthorized();
     }
 
     /**
@@ -59,10 +59,10 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4(self::LINKED_KEY);
         $this->actingAs($this->createUserWithRole($role));
 
-        $this->getJson(route('api.level-contents.video.library', $figure))->assertForbidden();
-        $this->getJson(route('api.level-contents.video.preview-url', [$figure, 'key' => self::LINKED_KEY]))->assertForbidden();
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])->assertForbidden();
-        $this->getJson(route('api.levels.video-library', $figure->level))->assertForbidden();
+        $this->getJson(route('panel.v1.level-contents.video.library', $figure))->assertForbidden();
+        $this->getJson(route('panel.v1.level-contents.video.preview-url', [$figure, 'key' => self::LINKED_KEY]))->assertForbidden();
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])->assertForbidden();
+        $this->getJson(route('panel.v1.levels.video-library', $figure->level))->assertForbidden();
 
         $this->assertFalse($figure->fresh()->hasVideoFile());
     }
@@ -75,16 +75,16 @@ class LevelContentVideoLibraryTest extends TestCase
         Storage::disk('r2')->put('salsa-casino/avanzado-3/notas.txt', 'no es un video');
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->getJson(route('api.level-contents.video.library', $figure))
+        $this->getJson(route('panel.v1.level-contents.video.library', $figure))
             ->assertOk()
-            ->assertJsonPath('folder', 'salsa-casino/avanzado-3')
-            ->assertJsonPath('folders', [])
-            ->assertJsonCount(2, 'files')
-            ->assertJsonPath('files.0.key', self::LINKED_KEY)
-            ->assertJsonPath('files.0.name', 'el_kiwi.mp4')
-            ->assertJsonPath('files.0.size_bytes', strlen(self::MP4_HEADER) + 64)
-            ->assertJsonPath('files.0.linked_to', [])
-            ->assertJsonPath('files.1.name', 'medianoche.mp4');
+            ->assertJsonPath('data.folder', 'salsa-casino/avanzado-3')
+            ->assertJsonPath('data.folders', [])
+            ->assertJsonCount(2, 'data.files')
+            ->assertJsonPath('data.files.0.key', self::LINKED_KEY)
+            ->assertJsonPath('data.files.0.name', 'el_kiwi.mp4')
+            ->assertJsonPath('data.files.0.size_bytes', strlen(self::MP4_HEADER) + 64)
+            ->assertJsonPath('data.files.0.linked_to', [])
+            ->assertJsonPath('data.files.1.name', 'medianoche.mp4');
     }
 
     public function test_an_empty_folder_is_the_root_and_hides_the_app_uploads(): void
@@ -95,11 +95,11 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4("level-contents/{$figure->id}/".Str::uuid()->toString().'.mp4');
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->getJson(route('api.level-contents.video.library', [$figure, 'folder' => '']))
+        $this->getJson(route('panel.v1.level-contents.video.library', [$figure, 'folder' => '']))
             ->assertOk()
-            ->assertJsonPath('folder', '')
-            ->assertJsonPath('folders', ['eventos', 'salsa-casino'])
-            ->assertJsonPath('files', []);
+            ->assertJsonPath('data.folder', '')
+            ->assertJsonPath('data.folders', ['eventos', 'salsa-casino'])
+            ->assertJsonPath('data.files', []);
     }
 
     public function test_a_folder_that_does_not_exist_comes_back_empty(): void
@@ -107,10 +107,10 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureInLevel();
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->getJson(route('api.level-contents.video.library', [$figure, 'folder' => 'no/existe']))
+        $this->getJson(route('panel.v1.level-contents.video.library', [$figure, 'folder' => 'no/existe']))
             ->assertOk()
-            ->assertJsonPath('folders', [])
-            ->assertJsonPath('files', []);
+            ->assertJsonPath('data.folders', [])
+            ->assertJsonPath('data.files', []);
     }
 
     public function test_library_says_which_figures_use_each_file(): void
@@ -120,11 +120,11 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4(self::LINKED_KEY);
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.link', $other), ['key' => self::LINKED_KEY])->assertOk();
+        $this->postJson(route('panel.v1.level-contents.video.link', $other), ['key' => self::LINKED_KEY])->assertOk();
 
-        $this->getJson(route('api.level-contents.video.library', $figure))
+        $this->getJson(route('panel.v1.level-contents.video.library', $figure))
             ->assertOk()
-            ->assertJsonPath('files.0.linked_to', [['id' => $other->id, 'name' => 'El kiwi doble']]);
+            ->assertJsonPath('data.files.0.linked_to', [['id' => $other->id, 'name' => 'El kiwi doble']]);
     }
 
     /**
@@ -149,7 +149,7 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureInLevel();
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->getJson(route('api.level-contents.video.library', [$figure, 'folder' => $folder]))
+        $this->getJson(route('panel.v1.level-contents.video.library', [$figure, 'folder' => $folder]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['folder']);
     }
@@ -162,7 +162,7 @@ class LevelContentVideoLibraryTest extends TestCase
         Storage::set('r2', $disk);
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->getJson(route('api.level-contents.video.library', $figure))
+        $this->getJson(route('panel.v1.level-contents.video.library', $figure))
             ->assertStatus(503)
             ->assertExactJson(['message' => 'El almacenamiento de videos no está disponible.']);
     }
@@ -174,11 +174,11 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->captureSignedUrlOptions();
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $response = $this->getJson(route('api.level-contents.video.preview-url', [$figure, 'key' => 'salsa-casino/básico 1/Dámela.mp4']))
+        $response = $this->getJson(route('panel.v1.level-contents.video.preview-url', [$figure, 'key' => 'salsa-casino/básico 1/Dámela.mp4']))
             ->assertOk()
-            ->assertJsonPath('expires_at', now()->addMinutes(5)->toIso8601String());
+            ->assertJsonPath('data.expires_at', now()->addMinutes(5)->toIso8601String());
 
-        parse_str((string) parse_url($response->json('url'), PHP_URL_QUERY), $query);
+        parse_str((string) parse_url($response->json('data.url'), PHP_URL_QUERY), $query);
         $this->assertSame('video/mp4', $query['type']);
         $this->assertSame('inline; filename=damela.mp4', $query['disposition']);
     }
@@ -190,15 +190,15 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4(self::LINKED_KEY, 2048);
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY, 'duration_seconds' => 74])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY, 'duration_seconds' => 74])
             ->assertOk()
-            ->assertJsonPath('id', $figure->id)
-            ->assertJsonPath('video_url', 'https://www.youtube.com/watch?v=s4DT0BFxDEk')
-            ->assertJsonPath('video_file.available', true)
-            ->assertJsonPath('video_file.linked', true)
-            ->assertJsonPath('video_file.size_bytes', strlen(self::MP4_HEADER) + 2048)
-            ->assertJsonPath('video_file.duration_seconds', 74)
-            ->assertJsonPath('video_file.version', 1)
+            ->assertJsonPath('data.id', $figure->id)
+            ->assertJsonPath('data.video_url', 'https://www.youtube.com/watch?v=s4DT0BFxDEk')
+            ->assertJsonPath('data.video_file.available', true)
+            ->assertJsonPath('data.video_file.linked', true)
+            ->assertJsonPath('data.video_file.size_bytes', strlen(self::MP4_HEADER) + 2048)
+            ->assertJsonPath('data.video_file.duration_seconds', 74)
+            ->assertJsonPath('data.video_file.version', 1)
             ->assertJsonMissingPath('video_file_path');
 
         $this->assertDatabaseHas('level_contents', [
@@ -223,9 +223,9 @@ class LevelContentVideoLibraryTest extends TestCase
         Storage::set('r2', $disk);
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
             ->assertOk()
-            ->assertJsonPath('video_file.linked', true);
+            ->assertJsonPath('data.video_file.linked', true);
     }
 
     /**
@@ -247,7 +247,7 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureInLevel();
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => $key])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => $key])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['key']);
 
@@ -259,7 +259,7 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureInLevel();
         $this->putMp4(self::LINKED_KEY);
         $this->actingAs($this->createUserWithRole('teacher'));
-        $route = route('api.level-contents.video.link', $figure);
+        $route = route('panel.v1.level-contents.video.link', $figure);
 
         $this->postJson($route, [])->assertUnprocessable()->assertJsonValidationErrors(['key']);
         $this->postJson($route, ['key' => ['nope']])->assertUnprocessable()->assertJsonValidationErrors(['key']);
@@ -277,7 +277,7 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureInLevel();
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['key' => 'No encontramos ese video en el bucket.']);
     }
@@ -289,7 +289,7 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4(self::LINKED_KEY, 1024 * 1024);
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['key' => 'El video no puede pesar más de 1 MB.']);
 
@@ -303,7 +303,7 @@ class LevelContentVideoLibraryTest extends TestCase
         Storage::disk('r2')->put(self::LINKED_KEY, 'esto no es un video');
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['key' => 'El archivo debe ser un video MP4.']);
 
@@ -315,11 +315,11 @@ class LevelContentVideoLibraryTest extends TestCase
     {
         $figure = $this->figureWithLinkedVideo();
 
-        $this->deleteJson(route('api.level-contents.video.destroy', $figure))
+        $this->deleteJson(route('panel.v1.level-contents.video.destroy', $figure))
             ->assertOk()
-            ->assertJsonPath('video_file.available', false)
-            ->assertJsonPath('video_file.linked', false)
-            ->assertJsonPath('video_file.version', 2);
+            ->assertJsonPath('data.video_file.available', false)
+            ->assertJsonPath('data.video_file.linked', false)
+            ->assertJsonPath('data.video_file.version', 2);
 
         Storage::disk('r2')->assertExists(self::LINKED_KEY);
     }
@@ -330,10 +330,10 @@ class LevelContentVideoLibraryTest extends TestCase
         $uploadKey = "level-contents/{$figure->id}/".Str::uuid()->toString().'.mp4';
         $this->putMp4($uploadKey);
 
-        $this->postJson(route('api.level-contents.video.store', $figure), ['key' => $uploadKey])
+        $this->postJson(route('panel.v1.level-contents.video.store', $figure), ['key' => $uploadKey])
             ->assertOk()
-            ->assertJsonPath('video_file.linked', false)
-            ->assertJsonPath('video_file.version', 2);
+            ->assertJsonPath('data.video_file.linked', false)
+            ->assertJsonPath('data.video_file.version', 2);
 
         Storage::disk('r2')->assertExists(self::LINKED_KEY);
         Storage::disk('r2')->assertExists($uploadKey);
@@ -344,9 +344,9 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureWithLinkedVideo();
         $this->putMp4('salsa-casino/avanzado-3/medianoche.mp4');
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => 'salsa-casino/avanzado-3/medianoche.mp4'])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => 'salsa-casino/avanzado-3/medianoche.mp4'])
             ->assertOk()
-            ->assertJsonPath('video_file.version', 2);
+            ->assertJsonPath('data.video_file.version', 2);
 
         Storage::disk('r2')->assertExists(self::LINKED_KEY);
         Storage::disk('r2')->assertExists('salsa-casino/avanzado-3/medianoche.mp4');
@@ -360,10 +360,10 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4(self::LINKED_KEY);
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $this->postJson(route('api.level-contents.video.store', $figure), ['key' => $uploadKey])->assertOk();
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
+        $this->postJson(route('panel.v1.level-contents.video.store', $figure), ['key' => $uploadKey])->assertOk();
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
             ->assertOk()
-            ->assertJsonPath('video_file.linked', true);
+            ->assertJsonPath('data.video_file.linked', true);
 
         Storage::disk('r2')->assertMissing($uploadKey);
         Storage::disk('r2')->assertExists(self::LINKED_KEY);
@@ -373,9 +373,9 @@ class LevelContentVideoLibraryTest extends TestCase
     {
         $figure = $this->figureWithLinkedVideo();
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
             ->assertOk()
-            ->assertJsonPath('video_file.version', 1);
+            ->assertJsonPath('data.video_file.version', 1);
 
         Storage::disk('r2')->assertExists(self::LINKED_KEY);
     }
@@ -385,10 +385,10 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureWithLinkedVideo();
         $this->putMp4(self::LINKED_KEY, 4096);
 
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])
             ->assertOk()
-            ->assertJsonPath('video_file.size_bytes', strlen(self::MP4_HEADER) + 4096)
-            ->assertJsonPath('video_file.version', 2);
+            ->assertJsonPath('data.video_file.size_bytes', strlen(self::MP4_HEADER) + 4096)
+            ->assertJsonPath('data.video_file.version', 2);
 
         Storage::disk('r2')->assertExists(self::LINKED_KEY);
     }
@@ -398,8 +398,8 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureWithLinkedVideo();
         $other = LevelContent::factory()->for($figure->level)->create();
 
-        $this->postJson(route('api.level-contents.video.link', $other), ['key' => self::LINKED_KEY])->assertOk();
-        $this->deleteJson(route('api.level-contents.video.destroy', $figure))->assertOk();
+        $this->postJson(route('panel.v1.level-contents.video.link', $other), ['key' => self::LINKED_KEY])->assertOk();
+        $this->deleteJson(route('panel.v1.level-contents.video.destroy', $figure))->assertOk();
 
         Storage::disk('r2')->assertExists(self::LINKED_KEY);
         $this->assertTrue($other->fresh()->hasVideoFile());
@@ -410,12 +410,12 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureWithLinkedVideo();
         $this->captureSignedUrlOptions();
 
-        $response = $this->getJson(route('api.level-contents.video.stream-url', $figure))->assertOk();
-        $this->assertStringStartsWith('https://r2.test/'.self::LINKED_KEY, $response->json('url'));
+        $response = $this->getJson(route('panel.v1.level-contents.video.stream-url', $figure))->assertOk();
+        $this->assertStringStartsWith('https://r2.test/'.self::LINKED_KEY, $response->json('data.url'));
 
         $this->assertStringStartsWith(
             'https://r2.test/'.self::LINKED_KEY,
-            (string) $this->get(route('api.level-contents.video.download', $figure))->assertRedirect()->headers->get('Location'),
+            (string) $this->get(route('panel.v1.level-contents.video.download', $figure))->assertRedirect()->headers->get('Location'),
         );
     }
 
@@ -433,11 +433,11 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4('salsa-casino/avanzado-3/damela_por_las_manos.mp4');
         $this->actingAs($this->createUserWithRole('teacher'));
 
-        $files = collect($this->getJson(route('api.levels.video-library', $level))
+        $files = collect($this->getJson(route('panel.v1.levels.video-library', $level))
             ->assertOk()
-            ->assertJsonPath('folder', 'salsa-casino/avanzado-3')
-            ->assertJsonPath('broken_links', [])
-            ->json('files'))->keyBy('name');
+            ->assertJsonPath('data.folder', 'salsa-casino/avanzado-3')
+            ->assertJsonPath('data.broken_links', [])
+            ->json('data.files'))->keyBy('name');
 
         $this->assertSame($bacardi->id, $files['bacardi_limon_avanzado_3.mp4']['suggested_figure_id']);
         $this->assertSame('exact', $files['bacardi_limon_avanzado_3.mp4']['match']);
@@ -457,9 +457,9 @@ class LevelContentVideoLibraryTest extends TestCase
         $this->putMp4('salsa-casino/avanzado-3/medianoche.mp4');
         $this->putMp4(self::LINKED_KEY);
         $this->actingAs($this->createUserWithRole('teacher'));
-        $this->postJson(route('api.level-contents.video.link', $kiwi), ['key' => self::LINKED_KEY])->assertOk();
+        $this->postJson(route('panel.v1.level-contents.video.link', $kiwi), ['key' => self::LINKED_KEY])->assertOk();
 
-        $files = collect($this->getJson(route('api.levels.video-library', $level))->assertOk()->json('files'))->keyBy('name');
+        $files = collect($this->getJson(route('panel.v1.levels.video-library', $level))->assertOk()->json('data.files'))->keyBy('name');
 
         $this->assertNull($files['medianoche.mp4']['suggested_figure_id']);
         $this->assertNull($files['el_kiwi.mp4']['suggested_figure_id']);
@@ -480,16 +480,16 @@ class LevelContentVideoLibraryTest extends TestCase
 
         foreach ([$moved, $overwritten, $healthy] as $figure) {
             $key = 'otra-carpeta/'.Str::lower($figure->name).'.mp4';
-            $this->postJson(route('api.level-contents.video.link', $figure), ['key' => $key])->assertOk();
+            $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => $key])->assertOk();
         }
 
         Storage::disk('r2')->delete('otra-carpeta/movida.mp4');
         $this->putMp4('otra-carpeta/sobrescrita.mp4', 4096);
 
-        $brokenLinks = collect($this->getJson(route('api.levels.video-library', $level))
+        $brokenLinks = collect($this->getJson(route('panel.v1.levels.video-library', $level))
             ->assertOk()
-            ->assertJsonCount(2, 'broken_links')
-            ->json('broken_links'))->keyBy('figure_id');
+            ->assertJsonCount(2, 'data.broken_links')
+            ->json('data.broken_links'))->keyBy('figure_id');
 
         $this->assertSame([
             'figure_id' => $moved->id,
@@ -522,7 +522,7 @@ class LevelContentVideoLibraryTest extends TestCase
         $figure = $this->figureInLevel();
         $this->putMp4(self::LINKED_KEY);
         $this->actingAs($this->createUserWithRole('teacher'));
-        $this->postJson(route('api.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])->assertOk();
+        $this->postJson(route('panel.v1.level-contents.video.link', $figure), ['key' => self::LINKED_KEY])->assertOk();
 
         return $figure->fresh();
     }

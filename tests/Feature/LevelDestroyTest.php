@@ -18,7 +18,7 @@ class LevelDestroyTest extends TestCase
     {
         $level = Level::factory()->create();
 
-        $this->deleteJson(route('api.levels.destroy', [
+        $this->deleteJson(route('panel.v1.levels.destroy', [
             'level' => $level->id,
         ]))->assertUnauthorized();
     }
@@ -29,7 +29,7 @@ class LevelDestroyTest extends TestCase
         $level = Level::factory()->create();
         $content = LevelContent::factory()->for($level)->create();
 
-        $this->deleteJson(route('api.levels.destroy', [
+        $this->deleteJson(route('panel.v1.levels.destroy', [
             'level' => $level->id,
         ]))->assertNoContent();
 
@@ -43,7 +43,7 @@ class LevelDestroyTest extends TestCase
         $level = Level::factory()->create();
         Course::factory()->create(['level_id' => $level->id]);
 
-        $this->deleteJson(route('api.levels.destroy', [
+        $this->deleteJson(route('panel.v1.levels.destroy', [
             'level' => $level->id,
         ]))->assertUnprocessable();
 
@@ -63,7 +63,7 @@ class LevelDestroyTest extends TestCase
 
         $this->actingAs($user);
 
-        $this->deleteJson(route('api.levels.destroy', [
+        $this->deleteJson(route('panel.v1.levels.destroy', [
             'level' => $level->id,
         ]))->assertForbidden();
 

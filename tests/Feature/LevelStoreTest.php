@@ -15,7 +15,7 @@ class LevelStoreTest extends TestCase
 
     public function test_guests_cannot_create_levels(): void
     {
-        $response = $this->postJson(route('api.levels.store'), [
+        $response = $this->postJson(route('panel.v1.levels.store'), [
             'name' => 'Beginner',
             'description' => 'Intro course track',
         ]);
@@ -41,7 +41,7 @@ class LevelStoreTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = $this->postJson(route('api.levels.store'), [
+        $response = $this->postJson(route('panel.v1.levels.store'), [
             'name' => 'Advanced',
             'description' => 'Next steps',
             'dance_type_id' => $danceType->id,
@@ -75,7 +75,7 @@ class LevelStoreTest extends TestCase
         $danceType = DanceType::factory()->create();
         $this->actingAs($user);
 
-        $response = $this->postJson(route('api.levels.store'), [
+        $response = $this->postJson(route('panel.v1.levels.store'), [
             'name' => '',
             'dance_type_id' => $danceType->id,
         ]);
@@ -95,7 +95,7 @@ class LevelStoreTest extends TestCase
         ]);
         $this->actingAs($user);
 
-        $response = $this->postJson(route('api.levels.store'), [
+        $response = $this->postJson(route('panel.v1.levels.store'), [
             'name' => 'Advanced',
         ]);
 

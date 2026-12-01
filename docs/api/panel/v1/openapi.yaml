@@ -22,6 +22,8 @@ info:
     - Errores siempre en JSON: 401 sin autenticar, 403 sin acceso, 422 validación, 429 límite
       (120 peticiones por minuto por usuario).
     - Places, teachers, courses, enrollments y one-time-sessions se limitan a la empresa del usuario.
+    - El catálogo de contenido (`dance-types`, `levels`, `level-contents`) es común a todas las empresas;
+      eliminar estilos, niveles o figuras queda para owner y `admin`.
 servers:
   - url: https://cubaniasc.com/api/panel/v1
     description: Producción
@@ -679,6 +681,546 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /dance-types:
+    get:
+      summary: Estilos de baile del catálogo
+      description: Requiere `content`. En el orden del catálogo, con sus conteos (sin niveles).
+      operationId: panelDanceTypes
+      tags: [Contenido]
+      responses:
+        '200':
+          description: Estilos de baile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DanceType'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      summary: Crear un estilo de baile
+      description: Requiere `content`. Se añade al final del catálogo.
+      operationId: panelStoreDanceType
+      tags: [Contenido]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentNameInput'
+      responses:
+        '201':
+          $ref: '#/components/responses/DanceType'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /dance-types/reorder:
+    post:
+      summary: Reordenar los estilos de baile
+      description: Requiere `content`. `ids` con todos los estilos en el orden nuevo.
+      operationId: panelReorderDanceTypes
+      tags: [Contenido]
+      requestBody:
+        $ref: '#/components/requestBodies/Reorder'
+      responses:
+        '204':
+          description: Orden guardado.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /dance-types/{danceType}:
+    parameters:
+      - $ref: '#/components/parameters/DanceType'
+    get:
+      summary: Estilo de baile con sus niveles y figuras
+      description: Requiere `content`. Niveles y figuras en el orden del catálogo.
+      operationId: panelDanceType
+      tags: [Contenido]
+      responses:
+        '200':
+          description: Estilo de baile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DanceTypeDetail'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: Editar un estilo de baile
+      description: Requiere `content`.
+      operationId: panelUpdateDanceType
+      tags: [Contenido]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentNameInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/DanceType'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      summary: Eliminar un estilo de baile
+      description: Solo owner y `admin`. Elimina también sus niveles y figuras; 422 si algún curso usa uno de sus niveles.
+      operationId: panelDestroyDanceType
+      tags: [Contenido]
+      responses:
+        '204':
+          description: Eliminado.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InUse'
+  /dance-types/{danceType}/levels/reorder:
+    parameters:
+      - $ref: '#/components/parameters/DanceType'
+    post:
+      summary: Reordenar los niveles de un estilo
+      description: Requiere `content`.
+      operationId: panelReorderLevels
+      tags: [Contenido]
+      requestBody:
+        $ref: '#/components/requestBodies/Reorder'
+      responses:
+        '204':
+          description: Orden guardado.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /dance-types/{danceType}/levels/{level}:
+    parameters:
+      - $ref: '#/components/parameters/DanceType'
+      - $ref: '#/components/parameters/Level'
+    get:
+      summary: Nivel con su estilo y sus figuras
+      description: Requiere `content`. 404 si el nivel no es de ese estilo.
+      operationId: panelLevel
+      tags: [Contenido]
+      responses:
+        '200':
+          $ref: '#/components/responses/Level'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /levels:
+    post:
+      summary: Crear un nivel
+      description: Requiere `content`. Se añade al final de los niveles del estilo.
+      operationId: panelStoreLevel
+      tags: [Contenido]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ContentNameInput'
+                - type: object
+                  required: [dance_type_id]
+                  properties:
+                    dance_type_id: { type: integer }
+      responses:
+        '201':
+          $ref: '#/components/responses/Level'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /levels/{level}:
+    parameters:
+      - $ref: '#/components/parameters/Level'
+    patch:
+      summary: Editar un nivel
+      description: Requiere `content`. Devuelve el nivel con su estilo, sin figuras.
+      operationId: panelUpdateLevel
+      tags: [Contenido]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentNameInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/Level'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      summary: Eliminar un nivel
+      description: Solo owner y `admin`. Elimina también sus figuras; 422 si algún curso lo usa.
+      operationId: panelDestroyLevel
+      tags: [Contenido]
+      responses:
+        '204':
+          description: Eliminado.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InUse'
+  /levels/{level}/contents:
+    parameters:
+      - $ref: '#/components/parameters/Level'
+    post:
+      summary: Crear una figura
+      description: Requiere `content`. Se añade al final de las figuras del nivel.
+      operationId: panelStoreFigure
+      tags: [Contenido]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FigureInput'
+      responses:
+        '201':
+          $ref: '#/components/responses/Figure'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /levels/{level}/contents/reorder:
+    parameters:
+      - $ref: '#/components/parameters/Level'
+    post:
+      summary: Reordenar las figuras de un nivel
+      description: Requiere `content`.
+      operationId: panelReorderFigures
+      tags: [Contenido]
+      requestBody:
+        $ref: '#/components/requestBodies/Reorder'
+      responses:
+        '204':
+          description: Orden guardado.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /levels/{level}/video-library:
+    parameters:
+      - $ref: '#/components/parameters/Level'
+    get:
+      summary: Videos de la carpeta del nivel con la figura sugerida para cada uno
+      description: Requiere `content`. Alimenta la pantalla "vincular los videos del nivel"; también lista los vínculos rotos.
+      operationId: panelLevelVideoLibrary
+      tags: [Contenido]
+      responses:
+        '200':
+          description: Archivos de la carpeta del nivel.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LevelVideoLibrary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/StorageUnavailable'
+  /level-contents/{levelContent}:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    patch:
+      summary: Editar una figura
+      description: Requiere `content`. El MP4 propio se gestiona en `/level-contents/{levelContent}/video`.
+      operationId: panelUpdateFigure
+      tags: [Contenido]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FigureInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/Figure'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      summary: Eliminar una figura
+      description: Solo owner y `admin`.
+      operationId: panelDestroyFigure
+      tags: [Contenido]
+      responses:
+        '204':
+          description: Eliminada.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /level-contents/{levelContent}/video/upload-url:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    post:
+      summary: URL firmada para subir el MP4 de la figura
+      description: Requiere `content`. El navegador sube el archivo con `PUT` y las cabeceras indicadas, y luego confirma con `POST /video`.
+      operationId: panelFigureVideoUploadUrl
+      tags: [Contenido]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content_type, size_bytes]
+              properties:
+                content_type: { type: string, enum: [video/mp4] }
+                size_bytes:
+                  type: integer
+                  minimum: 1
+                  description: Máximo según `CUBANIA_FIGURE_VIDEO_MAX_MB` (200 MB por defecto).
+      responses:
+        '200':
+          description: URL de subida.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [key, url, headers, expires_at]
+                    properties:
+                      key: { type: string }
+                      url: { type: string, format: uri }
+                      headers:
+                        type: object
+                        additionalProperties: { type: string }
+                      expires_at: { type: string, format: date-time }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/StorageUnavailable'
+  /level-contents/{levelContent}/video:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    post:
+      summary: Confirmar el MP4 subido
+      description: Requiere `content`. Lo convierte en el video de la figura (sube `video_file.version`); idempotente con la misma `key`.
+      operationId: panelConfirmFigureVideo
+      tags: [Contenido]
+      requestBody:
+        $ref: '#/components/requestBodies/FigureVideoKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/Figure'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/StorageUnavailable'
+    delete:
+      summary: Quitar el MP4 de la figura
+      description: Requiere `content`. Borra el archivo si se subió desde el panel; si estaba vinculado de las carpetas de la academia, solo lo desvincula. El enlace de YouTube se mantiene.
+      operationId: panelRemoveFigureVideo
+      tags: [Contenido]
+      responses:
+        '200':
+          $ref: '#/components/responses/Figure'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /level-contents/{levelContent}/video/library:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    get:
+      summary: Explorar las carpetas de videos del bucket
+      description: Requiere `content`. Sin `folder` abre la carpeta del nivel de la figura; `folder` vacío es la raíz.
+      operationId: panelFigureVideoLibrary
+      tags: [Contenido]
+      parameters:
+        - name: folder
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Subcarpetas y archivos MP4 de la carpeta.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/FigureVideoLibrary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/StorageUnavailable'
+  /level-contents/{levelContent}/video/library/preview-url:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    get:
+      summary: URL firmada para previsualizar un archivo de la biblioteca
+      description: Requiere `content`.
+      operationId: panelFigureVideoPreviewUrl
+      tags: [Contenido]
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          $ref: '#/components/responses/SignedUrl'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/StorageUnavailable'
+  /level-contents/{levelContent}/video/link:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    post:
+      summary: Vincular un MP4 que ya está en el bucket
+      description: Requiere `content`. No copia ni modifica el archivo.
+      operationId: panelLinkFigureVideo
+      tags: [Contenido]
+      requestBody:
+        $ref: '#/components/requestBodies/FigureVideoKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/Figure'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/StorageUnavailable'
+  /level-contents/{levelContent}/video/stream-url:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    get:
+      summary: URL firmada para reproducir el MP4 de la figura
+      description: Requiere `content`. Válida 60 minutos; 404 si la figura no tiene MP4.
+      operationId: panelFigureVideoStreamUrl
+      tags: [Contenido]
+      responses:
+        '200':
+          $ref: '#/components/responses/SignedUrl'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /level-contents/{levelContent}/video/download:
+    parameters:
+      - $ref: '#/components/parameters/LevelContent'
+    get:
+      summary: Descargar el MP4 de la figura
+      description: "Requiere `content`. Pensado para un enlace normal del navegador; redirige a una URL firmada de corta duración con `Content-Disposition: attachment`."
+      operationId: panelFigureVideoDownload
+      tags: [Contenido]
+      responses:
+        '302':
+          description: Redirección a la descarga firmada.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   parameters:
     Course:
@@ -686,6 +1228,25 @@ components:
       in: path
       required: true
       description: Curso de la empresa del usuario; uno de otra empresa responde 403.
+      schema:
+        type: integer
+    DanceType:
+      name: danceType
+      in: path
+      required: true
+      schema:
+        type: integer
+    Level:
+      name: level
+      in: path
+      required: true
+      schema:
+        type: integer
+    LevelContent:
+      name: levelContent
+      in: path
+      required: true
+      description: Id de la figura.
       schema:
         type: integer
     Search:
@@ -710,6 +1271,35 @@ components:
         minimum: 1
         maximum: 50
         default: 20
+  requestBodies:
+    Reorder:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ids]
+            properties:
+              ids:
+                type: array
+                minItems: 1
+                description: Ids en el orden nuevo, sin repetir.
+                items: { type: integer }
+    FigureVideoKey:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [key]
+            properties:
+              key:
+                type: string
+                description: Clave del objeto en el bucket (la de `upload-url` o la de la biblioteca).
+              duration_seconds:
+                type: [integer, 'null']
+                minimum: 1
+                maximum: 3600
   securitySchemes:
     session:
       type: apiKey
@@ -755,6 +1345,62 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    InUse:
+      description: No se puede eliminar porque algún curso lo usa.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    StorageUnavailable:
+      description: El almacenamiento de videos (R2) no está configurado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SignedUrl:
+      description: URL firmada temporal.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+    DanceType:
+      description: El estilo de baile con sus conteos.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                $ref: '#/components/schemas/DanceType'
+    Level:
+      description: El nivel con su estilo; con sus figuras al leerlo o crearlo.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                $ref: '#/components/schemas/ContentLevel'
+    Figure:
+      description: La figura.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                $ref: '#/components/schemas/Figure'
     OptionList:
       description: Opciones `{id, name}` ordenadas por nombre.
       content:
@@ -1134,3 +1780,152 @@ components:
         covered:
           type: boolean
           description: El grupo ya vio la figura en clase.
+    ContentNameInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 120 }
+        description: { type: [string, 'null'], maxLength: 500 }
+    FigureInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 120 }
+        description: { type: [string, 'null'], maxLength: 500 }
+        video_url:
+          type: [string, 'null']
+          format: uri
+          maxLength: 255
+          description: Enlace de YouTube.
+    DanceType:
+      type: object
+      required: [id, name, slug, description, sort_order, levels_count, figures_count, empty_levels_count, figures_without_video_count, figures_without_description_count]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        sort_order: { type: integer }
+        levels_count: { type: integer }
+        figures_count: { type: integer }
+        empty_levels_count:
+          type: integer
+          description: Niveles sin figuras.
+        figures_without_video_count:
+          type: integer
+          description: Figuras sin enlace de YouTube ni MP4 propio.
+        figures_without_description_count: { type: integer }
+    DanceTypeDetail:
+      allOf:
+        - $ref: '#/components/schemas/DanceType'
+        - type: object
+          required: [levels]
+          properties:
+            levels:
+              type: array
+              items:
+                $ref: '#/components/schemas/ContentLevel'
+    ContentLevel:
+      type: object
+      required: [id, dance_type_id, name, slug, description, sort_order]
+      properties:
+        id: { type: integer }
+        dance_type_id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        sort_order: { type: integer }
+        dance_type:
+          type: object
+          description: Solo en el nivel individual, al crearlo y al editarlo.
+          required: [id, name]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        level_contents:
+          type: array
+          description: Figuras en orden. No viene al editar el nivel.
+          items:
+            $ref: '#/components/schemas/Figure'
+    Figure:
+      type: object
+      required: [id, level_id, name, description, sort_order, video_url, video_file]
+      properties:
+        id: { type: integer }
+        level_id: { type: integer }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        sort_order: { type: integer }
+        video_url:
+          type: [string, 'null']
+          description: Enlace de YouTube.
+        video_file:
+          $ref: '#/components/schemas/FigureVideoFile'
+    FigureVideoFile:
+      type: object
+      description: MP4 propio de la figura en el bucket privado. Nunca incluye la clave del objeto ni una URL.
+      required: [available, linked, size_bytes, duration_seconds, version, uploaded_at]
+      properties:
+        available: { type: boolean }
+        linked:
+          type: boolean
+          description: Vive en las carpetas de la academia; quitarlo solo lo desvincula.
+        size_bytes: { type: [integer, 'null'] }
+        duration_seconds: { type: [integer, 'null'] }
+        version:
+          type: integer
+          description: Sube cada vez que cambia el archivo.
+        uploaded_at: { type: [string, 'null'], format: date-time }
+    VideoLibraryFile:
+      type: object
+      required: [key, name, size_bytes, linked_to]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        size_bytes: { type: integer }
+        linked_to:
+          type: array
+          description: Figuras que ya usan el archivo.
+          items:
+            $ref: '#/components/schemas/Option'
+    FigureVideoLibrary:
+      type: object
+      required: [folder, folders, files]
+      properties:
+        folder: { type: string }
+        folders:
+          type: array
+          items: { type: string }
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/VideoLibraryFile'
+    LevelVideoLibrary:
+      type: object
+      required: [folder, files, broken_links]
+      properties:
+        folder: { type: string }
+        files:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/VideoLibraryFile'
+              - type: object
+                required: [suggested_figure_id, match]
+                properties:
+                  suggested_figure_id: { type: [integer, 'null'] }
+                  match:
+                    type: [string, 'null']
+                    enum: [exact, similar, null]
+        broken_links:
+          type: array
+          items:
+            type: object
+            required: [figure_id, name, key, reason]
+            properties:
+              figure_id: { type: integer }
+              name: { type: string }
+              key: { type: string }
+              reason:
+                type: string
+                enum: [missing, size_changed]

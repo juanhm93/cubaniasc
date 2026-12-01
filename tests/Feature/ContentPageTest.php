@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\DanceType;
 use App\Models\Level;
-use App\Models\LevelContent;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,45 +37,39 @@ class ContentPageTest extends TestCase
         $this->assertSame(2, Level::query()->where('sort_order', 1)->count());
     }
 
-    public function test_admin_can_view_content_index_with_dance_types(): void
+    public function test_content_index_is_a_shell_without_the_catalog(): void
     {
         $this->actingAsAdmin();
-        $danceType = DanceType::factory()->create(['name' => 'Salsa Casino']);
-        Level::factory()->for($danceType)->count(2)->create();
+        DanceType::factory()->create();
 
         $this->get(route('content.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('content/index')
-                ->has('danceTypes', 1)
                 ->where('canDelete', true)
-                ->where('danceTypes.0.name', 'Salsa Casino')
-                ->where('danceTypes.0.levels_count', 2));
+                ->missing('danceTypes'));
     }
 
-    public function test_admin_can_view_dance_type_detail_with_levels_and_figures(): void
+    public function test_dance_type_page_only_shares_its_id(): void
     {
         $this->actingAsAdmin();
-        $danceType = DanceType::factory()->create(['name' => 'Salsa Casino']);
-        $level = Level::factory()->for($danceType)->create(['name' => 'Básico 1']);
-        LevelContent::factory()->for($level)->create(['name' => 'Ángulos']);
+        $danceType = DanceType::factory()->create();
 
         $this->get(route('content.show', ['danceType' => $danceType->id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('content/show')
+                ->where('danceTypeId', $danceType->id)
                 ->where('canDelete', true)
-                ->where('danceType.name', 'Salsa Casino')
-                ->has('danceType.levels', 1)
-                ->where('danceType.levels.0.name', 'Básico 1')
-                ->where('danceType.levels.0.level_contents.0.name', 'Ángulos'));
+                ->missing('danceType'));
     }
 
-    public function test_admin_can_view_level_detail_nested_under_dance_type(): void
+    public function test_level_page_shares_route_ids_and_video_upload_settings(): void
     {
+        config(['cubania.figure_videos.max_upload_bytes' => 1024]);
         $this->actingAsAdmin();
         $danceType = DanceType::factory()->create();
-        $level = Level::factory()->for($danceType)->create(['name' => 'Básico 1']);
+        $level = Level::factory()->for($danceType)->create();
 
         $this->get(route('content.levels.show', [
             'danceType' => $danceType->id,
@@ -85,10 +78,13 @@ class ContentPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('content/level')
+                ->where('danceTypeId', $danceType->id)
+                ->where('levelId', $level->id)
                 ->where('canDelete', true)
-                ->where('level.name', 'Básico 1')
-                ->where('danceType.id', $danceType->id)
-                ->where('danceType.name', $danceType->name));
+                ->has('figureVideo.enabled')
+                ->where('figureVideo.maxSizeBytes', 1024)
+                ->missing('level')
+                ->missing('danceType'));
     }
 
     public function test_content_help_mode_is_disabled_by_default(): void
@@ -123,76 +119,6 @@ class ContentPageTest extends TestCase
 
         $this->get(route('content.levels.show', ['danceType' => $danceType->id, 'level' => $level->id]))
             ->assertInertia(fn (Assert $page) => $page->where('contentHelpMode', true));
-    }
-
-    public function test_content_index_counts_missing_figures_videos_and_descriptions(): void
-    {
-        $this->actingAsAdmin();
-        $danceType = DanceType::factory()->create();
-        $emptyLevel = Level::factory()->for($danceType)->create();
-        $filledLevel = Level::factory()->for($danceType)->create();
-        LevelContent::factory()->for($filledLevel)->create([
-            'video_url' => 'https://www.youtube.com/watch?v=s4DT0BFxDEk',
-            'description' => 'Giro con salida a la derecha',
-        ]);
-        LevelContent::factory()->for($filledLevel)->create([
-            'video_url' => null,
-            'description' => 'Sin video todavía',
-        ]);
-        LevelContent::factory()->for($filledLevel)->create([
-            'video_url' => 'https://www.youtube.com/watch?v=s4DT0BFxDEk',
-            'description' => null,
-        ]);
-        LevelContent::factory()->for($emptyLevel)->create()->delete();
-
-        $this->get(route('content.index'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('danceTypes.0.levels_count', 2)
-                ->where('danceTypes.0.figures_count', 3)
-                ->where('danceTypes.0.empty_levels_count', 1)
-                ->where('danceTypes.0.figures_without_video_count', 1)
-                ->where('danceTypes.0.figures_without_description_count', 1));
-    }
-
-    public function test_figure_with_only_its_own_mp4_does_not_count_as_missing_video(): void
-    {
-        $this->actingAsAdmin();
-        $danceType = DanceType::factory()->create();
-        $level = Level::factory()->for($danceType)->create();
-        LevelContent::factory()->for($level)->withVideoFile()->create(['video_url' => null]);
-        LevelContent::factory()->for($level)->create(['video_url' => '']);
-
-        $this->get(route('content.index'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('danceTypes.0.figures_count', 2)
-                ->where('danceTypes.0.figures_without_video_count', 1));
-    }
-
-    public function test_level_page_shares_the_figure_video_file_without_the_object_key(): void
-    {
-        $this->actingAsAdmin();
-        $danceType = DanceType::factory()->create();
-        $level = Level::factory()->for($danceType)->create();
-        $figure = LevelContent::factory()->for($level)->withVideoFile()->create([
-            'video_url' => 'https://www.youtube.com/watch?v=s4DT0BFxDEk',
-            'video_file_size_bytes' => 48211234,
-            'video_file_duration_seconds' => 74,
-            'video_file_version' => 3,
-        ]);
-
-        $this->get(route('content.levels.show', ['danceType' => $danceType->id, 'level' => $level->id]))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('level.level_contents.0.id', $figure->id)
-                ->where('level.level_contents.0.video_url', 'https://www.youtube.com/watch?v=s4DT0BFxDEk')
-                ->where('level.level_contents.0.video_file.available', true)
-                ->where('level.level_contents.0.video_file.linked', false)
-                ->where('level.level_contents.0.video_file.size_bytes', 48211234)
-                ->where('level.level_contents.0.video_file.duration_seconds', 74)
-                ->where('level.level_contents.0.video_file.version', 3)
-                ->missing('level.level_contents.0.video_file_path'));
     }
 
     public function test_level_from_another_dance_type_is_not_found(): void
