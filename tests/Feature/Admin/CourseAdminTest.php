@@ -2,16 +2,12 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Enums\AttendanceStatus;
-use App\Enums\EnrollmentStatus;
 use App\Models\Company;
 use App\Models\Course;
 use App\Models\CourseScheduleSlot;
-use App\Models\CourseSession;
 use App\Models\DanceType;
 use App\Models\Enrollment;
 use App\Models\Level;
-use App\Models\LevelContent;
 use App\Models\Place;
 use App\Models\Role;
 use App\Models\Student;
@@ -119,18 +115,15 @@ class CourseAdminTest extends TestCase
             'role_id' => $role->id,
         ]);
 
-        Course::factory()->create([
-            'company_id' => $admin->company_id,
-            'user_id' => $admin->id,
-        ]);
-
         $this->actingAs($admin);
 
-        $this->get(route('admin.courses.index'))
+        $this->get(route('admin.courses.index', ['is_active' => '1', 'search' => 'casino']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/courses/index')
-                ->has('courses'));
+                ->where('filters.is_active', '1')
+                ->where('filters.search', 'casino')
+                ->missing('courses'));
     }
 
     public function test_admin_can_view_course_show(): void
@@ -146,76 +139,34 @@ class CourseAdminTest extends TestCase
             'user_id' => $admin->id,
         ]);
 
-        $session = CourseSession::factory()->create([
-            'course_id' => $course->id,
-        ]);
-
-        $student = Student::factory()->create();
-
-        $enrollment = Enrollment::factory()->create([
-            'course_id' => $course->id,
-            'student_id' => $student->id,
-            'status' => EnrollmentStatus::Active,
-        ]);
-
-        LevelContent::factory()->create([
-            'level_id' => $course->level_id,
-            'name' => 'Figura demo',
-            'sort_order' => 1,
-            'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-        ]);
-
         $this->actingAs($admin);
 
-        $this->get(route('admin.courses.show', ['course' => $course->id]).'?session_id='.$session->id)
+        $this->get(route('admin.courses.show', ['course' => $course->id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/courses/show')
-                ->has('course')
-                ->has('sessions')
-                ->has('enrollments')
-                ->has('courseProgress')
-                ->has('levelContents')
-                ->has('places')
-                ->has('teachers')
-                ->where('levelContents.0.video_url', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'));
+                ->where('courseId', $course->id)
+                ->missing('sessionId')
+                ->has('reviewSettings')
+                ->missing('sessions')
+                ->missing('enrollments')
+                ->missing('levelContents'));
     }
 
-    public function test_course_show_excludes_enrollments_of_deleted_students(): void
+    public function test_course_show_of_another_company_is_forbidden(): void
     {
         $role = Role::factory()->create(['slug' => 'admin']);
         $admin = User::factory()->create([
             'status' => 'active',
             'role_id' => $role->id,
+            'company_id' => Company::factory()->create()->id,
         ]);
 
-        $course = Course::factory()->create([
-            'company_id' => $admin->company_id,
-            'user_id' => $admin->id,
-        ]);
+        $course = Course::factory()->create();
 
-        $activeStudent = Student::factory()->create(['name' => 'Alumno activo']);
-        $deletedStudent = Student::factory()->create();
-
-        foreach ([$activeStudent, $deletedStudent] as $student) {
-            Enrollment::factory()->create([
-                'course_id' => $course->id,
-                'student_id' => $student->id,
-                'status' => EnrollmentStatus::Active,
-            ]);
-        }
-
-        $deletedStudent->delete();
-
-        $this->actingAs($admin);
-
-        $this->get(route('admin.courses.show', $course))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/courses/show')
-                ->has('enrollments', 1)
-                ->where('enrollments.0.student_id', $activeStudent->id)
-                ->where('enrollments.0.student_name', 'Alumno activo'));
+        $this->actingAs($admin)
+            ->get(route('admin.courses.show', $course))
+            ->assertForbidden();
     }
 
     public function test_admin_can_toggle_course_active(): void
@@ -279,92 +230,6 @@ class CourseAdminTest extends TestCase
         $this->assertSame($newPlace->id, $course->place_id);
     }
 
-    public function test_admin_can_record_attendance(): void
-    {
-        $role = Role::factory()->create(['slug' => 'admin']);
-        $admin = User::factory()->create([
-            'status' => 'active',
-            'role_id' => $role->id,
-        ]);
-
-        $course = Course::factory()->create([
-            'company_id' => $admin->company_id,
-            'user_id' => $admin->id,
-        ]);
-
-        $session = CourseSession::factory()->create([
-            'course_id' => $course->id,
-        ]);
-
-        $student = Student::factory()->create();
-
-        Enrollment::factory()->create([
-            'course_id' => $course->id,
-            'student_id' => $student->id,
-            'status' => EnrollmentStatus::Active,
-        ]);
-
-        $this->actingAs($admin);
-
-        $this->post(
-            route('admin.courses.sessions.attendance.store', [
-                'course' => $course->id,
-                'courseSession' => $session->id,
-            ]),
-            [
-                'student_id' => $student->id,
-                'status' => AttendanceStatus::Present->value,
-            ]
-        )->assertRedirect();
-
-        $this->assertDatabaseHas('attendances', [
-            'course_session_id' => $session->id,
-            'student_id' => $student->id,
-            'status' => AttendanceStatus::Present->value,
-        ]);
-    }
-
-    public function test_admin_can_toggle_level_content_progress(): void
-    {
-        $role = Role::factory()->create(['slug' => 'admin']);
-        $admin = User::factory()->create([
-            'status' => 'active',
-            'role_id' => $role->id,
-        ]);
-
-        $course = Course::factory()->create([
-            'company_id' => $admin->company_id,
-            'user_id' => $admin->id,
-        ]);
-
-        $lc = LevelContent::factory()->create([
-            'level_id' => $course->level_id,
-            'sort_order' => 1,
-        ]);
-
-        $this->actingAs($admin);
-
-        $this->post(
-            route('admin.courses.level-content-toggle', ['course' => $course->id]),
-            ['level_content_id' => $lc->id]
-        )->assertRedirect(route('admin.courses.show', $course));
-
-        $this->assertDatabaseHas('course_level_content_progress', [
-            'course_id' => $course->id,
-            'level_content_id' => $lc->id,
-        ]);
-
-        $this->post(
-            route('admin.courses.level-content-toggle', ['course' => $course->id]),
-            ['level_content_id' => $lc->id]
-        )->assertRedirect(route('admin.courses.show', $course));
-
-        $this->assertDatabaseMissing('course_level_content_progress', [
-            'course_id' => $course->id,
-            'level_content_id' => $lc->id,
-        ]);
-    }
-
     public function test_admin_can_advance_course_level(): void
     {
         $role = Role::factory()->create(['slug' => 'admin']);
@@ -397,6 +262,32 @@ class CourseAdminTest extends TestCase
             ->assertRedirect(route('admin.courses.show', $course));
 
         $this->assertSame($levelB->id, $course->fresh()->level_id);
+        $this->assertDatabaseHas('course_levels', [
+            'course_id' => $course->id,
+            'level_id' => $levelB->id,
+            'sort_order' => 2,
+        ]);
+    }
+
+    public function test_advancing_without_next_level_returns_an_error(): void
+    {
+        $role = Role::factory()->create(['slug' => 'admin']);
+        $admin = User::factory()->create([
+            'status' => 'active',
+            'role_id' => $role->id,
+        ]);
+
+        $course = Course::factory()->create([
+            'company_id' => $admin->company_id,
+        ]);
+        $levelId = $course->level_id;
+
+        $this->actingAs($admin)
+            ->post(route('admin.courses.advance-level', $course))
+            ->assertRedirect(route('admin.courses.show', $course))
+            ->assertSessionHasErrors(['level' => 'No hay un nivel siguiente en esta modalidad.']);
+
+        $this->assertSame($levelId, $course->fresh()->level_id);
     }
 
     public function test_courses_index_exposes_delete_flag_only_to_owner(): void
@@ -434,8 +325,9 @@ class CourseAdminTest extends TestCase
         $this->assertSoftDeleted($course);
         $this->assertNotSoftDeleted($enrollment);
 
-        $this->get(route('admin.courses.index'))
-            ->assertInertia(fn (Assert $page) => $page->has('courses', 0));
+        $this->getJson(route('panel.v1.courses.index'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 
     public function test_non_owner_admin_cannot_delete_course(): void

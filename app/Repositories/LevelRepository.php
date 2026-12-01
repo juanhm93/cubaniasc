@@ -36,6 +36,18 @@ final class LevelRepository
     }
 
     /**
+     * The level that follows in the same dance type, if any.
+     */
+    public function nextLevelOf(Level $level): ?Level
+    {
+        return Level::query()
+            ->where('dance_type_id', $level->dance_type_id)
+            ->where('sort_order', '>', $level->sort_order)
+            ->orderBy('sort_order')
+            ->first();
+    }
+
+    /**
      * @return Builder<Level>
      */
     private function previousLevelsQuery(Level $level): Builder

@@ -131,3 +131,73 @@ export type OneTimeSessionRow = {
     teacher_name: string | null;
     attendees_count: number;
 };
+
+export type CourseRow = {
+    id: number;
+    is_active: boolean;
+    price: string;
+    level_name: string | null;
+    place_name: string | null;
+    teacher_name: string | null;
+    schedule_summary: string;
+};
+
+export type PanelCourse = {
+    id: number;
+    is_active: boolean;
+    price: string;
+    level: { id: number; name: string; slug: string } | null;
+    place: PanelOption | null;
+    teacher: PanelOption | null;
+    schedule_slots: {
+        weekday: number;
+        weekday_label: string;
+        starts_at: string;
+        ends_at: string;
+    }[];
+    schedule_summary: string;
+    levels_path: { level_id: number; name: string; sort_order: number }[];
+    next_level: PanelOption | null;
+    /** Class to open first: the latest one held up to today, or the latest one. */
+    current_session_id: number | null;
+};
+
+export type CourseRosterStudent = {
+    enrollment_id: number;
+    student_id: number;
+    student_name: string;
+    student_email: string;
+};
+
+export type CourseSession = {
+    id: number;
+    session_date: string;
+    starts_at: string | null;
+    ends_at: string | null;
+};
+
+export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
+
+export type StudentAttendance = {
+    student_id: number;
+    status: AttendanceStatus | null;
+};
+
+/** Attendance of one class day; `session` is null until someone is marked that day. */
+export type CourseAttendanceOfDay = {
+    date: string;
+    session: CourseSession | null;
+    students: StudentAttendance[];
+};
+
+export type StudentSessionAttendance = CourseSession & {
+    status: AttendanceStatus | null;
+};
+
+export type CourseFigure = {
+    id: number;
+    name: string;
+    sort_order: number;
+    video_url: string | null;
+    covered: boolean;
+};
