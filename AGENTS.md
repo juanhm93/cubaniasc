@@ -41,7 +41,7 @@ Al añadir una capacidad, tocar también `AuthAbilities` en `resources/js/types`
 ## Capas del backend
 
 - Controladores Inertia en `app/Http/Controllers` (`Admin/`, `Settings/`): `Inertia::render()` y redirects.
-- Controladores JSON en `app/Http/Controllers/Api`: catálogo de contenido, notificaciones y biblioteca multimedia.
+- Controladores JSON en `app/Http/Controllers/Api`: notificaciones y biblioteca de música del repaso. El catálogo de contenido (estilos, niveles, figuras y su MP4) vive en `Api/Panel/V1`.
 - API de la app en `Api/V1/` con Resources en `Http/Resources/V1/`. El alumno pide un código OTP por correo (`StudentLoginCodeService`, tabla `student_login_codes`, hasheado, 10 min, 5 intentos) y lo canjea por un token Sanctum `mobile-app:<dispositivo>`.
 - Repaso: `/repaso` (React), `/api/review/*` (panel web) y `/api/v1/review/*` (app). Las dos APIs comparten `app/Services/Review`, `app/Actions/Review` y `app/Repositories/Review`; solo controladores y Resources están separados. En v1, `next_step` de `ReviewProgressResolver` indica el paso donde continuar.
 - Repositorios (`app/Repositories`): concentran las consultas Eloquent del repaso; los services no consultan modelos directamente.

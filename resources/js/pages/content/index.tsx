@@ -8,6 +8,7 @@ import {
     ContentHelpBadge,
     ContentHelpNotice,
 } from '@/components/content/content-help';
+import ContentPageQuery from '@/components/content/content-page-query';
 import SortableList, {
     SortableHandle,
 } from '@/components/content/sortable-list';
@@ -24,11 +25,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePanelQuery } from '@/hooks/use-panel-query';
 import { useTranslation } from '@/i18n/use-translation';
 import { danceTypeHasPendingContent } from '@/lib/content-help';
 import { mapValidationErrors } from '@/lib/map-validation-errors';
 import { cn } from '@/lib/utils';
 import { index as contentIndex, show as contentShow } from '@/routes/content';
+import { index as danceTypesIndex } from '@/routes/panel/v1/dance-types';
 import {
     createDanceType,
     deleteDanceType,
@@ -37,6 +40,7 @@ import {
 } from '@/services/levelService';
 import { normalizeDanceTypeCard } from '@/types/content';
 import type { DanceTypeCard } from '@/types/content';
+import type { PanelCollection } from '@/types/panel';
 
 const textareaClassName = cn(
     'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground md:text-sm',
@@ -45,14 +49,38 @@ const textareaClassName = cn(
     'aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
 );
 
+type ContentIndexProps = {
+    canDelete?: boolean;
+    contentHelpMode?: boolean;
+};
+
 export default function ContentIndex({
+    canDelete = false,
+    contentHelpMode = false,
+}: ContentIndexProps) {
+    const query = usePanelQuery<PanelCollection<DanceTypeCard>>(
+        danceTypesIndex.url(),
+    );
+
+    return (
+        <ContentPageQuery query={query}>
+            {(data) => (
+                <DanceTypeCatalog
+                    danceTypes={data.data}
+                    canDelete={canDelete}
+                    contentHelpMode={contentHelpMode}
+                />
+            )}
+        </ContentPageQuery>
+    );
+}
+
+function DanceTypeCatalog({
     danceTypes,
     canDelete = false,
     contentHelpMode = false,
-}: {
+}: ContentIndexProps & {
     danceTypes: DanceTypeCard[];
-    canDelete?: boolean;
-    contentHelpMode?: boolean;
 }) {
     const { t } = useTranslation();
     const showDelete = canDelete;

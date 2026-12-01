@@ -5,7 +5,12 @@ use App\Http\Controllers\Api\Panel\V1\CourseAttendanceController as PanelCourseA
 use App\Http\Controllers\Api\Panel\V1\CourseController as PanelCourseController;
 use App\Http\Controllers\Api\Panel\V1\CourseProgressController as PanelCourseProgressController;
 use App\Http\Controllers\Api\Panel\V1\CourseSessionController as PanelCourseSessionController;
+use App\Http\Controllers\Api\Panel\V1\DanceTypeController as PanelDanceTypeController;
 use App\Http\Controllers\Api\Panel\V1\EnrollmentController as PanelEnrollmentController;
+use App\Http\Controllers\Api\Panel\V1\LevelContentController as PanelLevelContentController;
+use App\Http\Controllers\Api\Panel\V1\LevelContentVideoController as PanelLevelContentVideoController;
+use App\Http\Controllers\Api\Panel\V1\LevelController as PanelLevelController;
+use App\Http\Controllers\Api\Panel\V1\LevelVideoLibraryController as PanelLevelVideoLibraryController;
 use App\Http\Controllers\Api\Panel\V1\MeController as PanelMeController;
 use App\Http\Controllers\Api\Panel\V1\OneTimeSessionController as PanelOneTimeSessionController;
 use App\Http\Controllers\Api\Panel\V1\OptionController as PanelOptionController;
@@ -158,6 +163,50 @@ Route::prefix('panel/v1')
                     PlatformAbility::Payments->value,
                 ]))
                 ->name('courses');
+        });
+
+        // Content catalog (/contenido): dance types, their levels and the levels' figures.
+        Route::middleware('ability:'.PlatformAbility::Content->value)->group(function (): void {
+            Route::get('dance-types', [PanelDanceTypeController::class, 'index'])->name('dance-types.index');
+            Route::post('dance-types', [PanelDanceTypeController::class, 'store'])->name('dance-types.store');
+            Route::post('dance-types/reorder', [PanelDanceTypeController::class, 'reorder'])->name('dance-types.reorder');
+            Route::get('dance-types/{danceType}', [PanelDanceTypeController::class, 'show'])->name('dance-types.show');
+            Route::patch('dance-types/{danceType}', [PanelDanceTypeController::class, 'update'])->name('dance-types.update');
+            Route::delete('dance-types/{danceType}', [PanelDanceTypeController::class, 'destroy'])->name('dance-types.destroy');
+            Route::post('dance-types/{danceType}/levels/reorder', [PanelLevelController::class, 'reorder'])
+                ->name('dance-types.levels.reorder');
+            Route::get('dance-types/{danceType}/levels/{level}', [PanelLevelController::class, 'show'])
+                ->scopeBindings()
+                ->name('dance-types.levels.show');
+
+            Route::post('levels', [PanelLevelController::class, 'store'])->name('levels.store');
+            Route::patch('levels/{level}', [PanelLevelController::class, 'update'])->name('levels.update');
+            Route::delete('levels/{level}', [PanelLevelController::class, 'destroy'])->name('levels.destroy');
+            Route::get('levels/{level}/video-library', [PanelLevelVideoLibraryController::class, 'show'])
+                ->name('levels.video-library');
+            Route::post('levels/{level}/contents', [PanelLevelContentController::class, 'store'])
+                ->name('levels.contents.store');
+            Route::post('levels/{level}/contents/reorder', [PanelLevelContentController::class, 'reorder'])
+                ->name('levels.contents.reorder');
+            Route::patch('level-contents/{levelContent}', [PanelLevelContentController::class, 'update'])
+                ->name('level-contents.update');
+            Route::delete('level-contents/{levelContent}', [PanelLevelContentController::class, 'destroy'])
+                ->name('level-contents.destroy');
+
+            // The figure's own MP4 in the R2 bucket. Browsers upload and download with signed URLs.
+            Route::prefix('level-contents/{levelContent}/video')
+                ->name('level-contents.video.')
+                ->group(function (): void {
+                    Route::post('upload-url', [PanelLevelContentVideoController::class, 'uploadUrl'])->name('upload-url');
+                    Route::post('/', [PanelLevelContentVideoController::class, 'store'])->name('store');
+                    Route::delete('/', [PanelLevelContentVideoController::class, 'destroy'])->name('destroy');
+                    Route::get('library', [PanelLevelContentVideoController::class, 'library'])->name('library');
+                    Route::get('library/preview-url', [PanelLevelContentVideoController::class, 'previewUrl'])
+                        ->name('preview-url');
+                    Route::post('link', [PanelLevelContentVideoController::class, 'link'])->name('link');
+                    Route::get('stream-url', [PanelLevelContentVideoController::class, 'streamUrl'])->name('stream-url');
+                    Route::get('download', [PanelLevelContentVideoController::class, 'download'])->name('download');
+                });
         });
 
         Route::middleware('ability:'.PlatformAbility::Payments->value)->group(function (): void {

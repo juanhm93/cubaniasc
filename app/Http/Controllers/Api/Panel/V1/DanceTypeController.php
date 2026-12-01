@@ -2,22 +2,30 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\Api\Panel\V1;
 
 use App\Actions\ReorderSortOrder;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReorderDanceTypesRequest;
 use App\Http\Requests\StoreDanceTypeRequest;
 use App\Http\Requests\UpdateDanceTypeRequest;
+use App\Http\Resources\Panel\V1\DanceTypeResource;
 use App\Models\DanceType;
 use App\Support\UniqueSlug;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
-class DanceTypeController extends Controller
+/**
+ * Dance types of the content catalog (`/contenido`).
+ */
+final class DanceTypeController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    /**
+     * Every dance type in the catalog's order, with its content counts.
+     */
+    public function index(Request $request): AnonymousResourceCollection
     {
         $request->user()?->can('viewAny', DanceType::class) || abort(403);
 
@@ -26,7 +34,7 @@ class DanceTypeController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        return response()->json($danceTypes);
+        return DanceTypeResource::collection($danceTypes);
     }
 
     public function store(StoreDanceTypeRequest $request): JsonResponse
@@ -42,10 +50,13 @@ class DanceTypeController extends Controller
 
         $danceType->loadCount(DanceType::contentCounts());
 
-        return response()->json($danceType, 201);
+        return (new DanceTypeResource($danceType))->response()->setStatusCode(201);
     }
 
-    public function show(Request $request, DanceType $danceType): JsonResponse
+    /**
+     * The dance type with its levels and their figures, in the catalog's order.
+     */
+    public function show(Request $request, DanceType $danceType): DanceTypeResource
     {
         $request->user()?->can('view', $danceType) || abort(403);
 
@@ -60,16 +71,14 @@ class DanceTypeController extends Controller
         ]);
         $danceType->loadCount(DanceType::contentCounts());
 
-        return response()->json($danceType);
+        return new DanceTypeResource($danceType);
     }
 
-    public function update(UpdateDanceTypeRequest $request, DanceType $danceType): JsonResponse
+    public function update(UpdateDanceTypeRequest $request, DanceType $danceType): DanceTypeResource
     {
         $danceType->update($request->validated());
 
-        return response()->json(
-            $danceType->fresh()?->loadCount(DanceType::contentCounts())
-        );
+        return new DanceTypeResource($danceType->loadCount(DanceType::contentCounts()));
     }
 
     public function reorder(ReorderDanceTypesRequest $request, ReorderSortOrder $reorder): Response

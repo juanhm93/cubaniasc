@@ -1,10 +1,11 @@
-import { Head } from '@inertiajs/react';
+import { Head, setLayoutProps } from '@inertiajs/react';
 import axios from 'axios';
 import { Eye, Pencil, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import ConfirmDeleteDialog from '@/components/content/confirm-delete-dialog';
 import { ContentHelpNotice } from '@/components/content/content-help';
+import ContentPageQuery from '@/components/content/content-page-query';
 import FigurePreviewDialog from '@/components/content/figure-preview-dialog';
 import SortableList from '@/components/content/sortable-list';
 import VisualFiguresCatalog from '@/components/content/visual-figures-catalog';
@@ -23,6 +24,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { usePanelQuery } from '@/hooks/use-panel-query';
 import { useTranslation } from '@/i18n/use-translation';
 import {
     figureMissingDescription,
@@ -32,6 +34,7 @@ import {
 import { mapValidationErrors } from '@/lib/map-validation-errors';
 import { cn } from '@/lib/utils';
 import { index as contentIndex, show as contentShow } from '@/routes/content';
+import { show as danceTypeShow } from '@/routes/panel/v1/dance-types';
 import {
     createLevel,
     deleteLevel,
@@ -43,6 +46,7 @@ import type {
     DanceTypeDetail,
     FigureItem,
 } from '@/types/content';
+import type { PanelResource } from '@/types/panel';
 
 type ViewMode = 'editable' | 'visual';
 
@@ -53,14 +57,41 @@ const textareaClassName = cn(
     'aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
 );
 
+type ContentShowProps = {
+    danceTypeId: number;
+    canDelete?: boolean;
+    contentHelpMode?: boolean;
+};
+
 export default function ContentShow({
+    danceTypeId,
+    canDelete = false,
+    contentHelpMode = false,
+}: ContentShowProps) {
+    const query = usePanelQuery<PanelResource<DanceTypeDetail>>(
+        danceTypeShow.url(danceTypeId),
+    );
+
+    return (
+        <ContentPageQuery query={query}>
+            {(data) => (
+                <DanceTypeLevels
+                    key={data.data.id}
+                    danceType={data.data}
+                    canDelete={canDelete}
+                    contentHelpMode={contentHelpMode}
+                />
+            )}
+        </ContentPageQuery>
+    );
+}
+
+function DanceTypeLevels({
     danceType,
     canDelete = false,
     contentHelpMode = false,
-}: {
+}: Omit<ContentShowProps, 'danceTypeId'> & {
     danceType: DanceTypeDetail;
-    canDelete?: boolean;
-    contentHelpMode?: boolean;
 }) {
     const { t } = useTranslation();
     const showDelete = canDelete;
@@ -76,6 +107,12 @@ export default function ContentShow({
     const [deleting, setDeleting] = useState<ContentLevel | null>(null);
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [videoFigure, setVideoFigure] = useState<FigureItem | null>(null);
+
+    useEffect(() => {
+        setLayoutProps({
+            breadcrumbs: contentShowBreadcrumbs(detail.id, detail.name),
+        });
+    }, [detail.id, detail.name]);
 
     const figureCount = useMemo(
         () =>
@@ -449,15 +486,22 @@ export default function ContentShow({
     );
 }
 
-ContentShow.layout = (props: { danceType: DanceTypeDetail }) => ({
-    breadcrumbs: [
+function contentShowBreadcrumbs(danceTypeId: number, danceTypeName: string) {
+    return [
         {
-            title: 'Contenido',
+            title: 'content.title',
             href: contentIndex.url(),
         },
         {
-            title: props.danceType.name,
-            href: contentShow.url(props.danceType.id),
+            title: danceTypeName,
+            href: contentShow.url(danceTypeId),
         },
-    ],
+    ];
+}
+
+ContentShow.layout = (props: ContentShowProps) => ({
+    breadcrumbs: contentShowBreadcrumbs(
+        props.danceTypeId,
+        'content.breadcrumbs.danceType',
+    ),
 });

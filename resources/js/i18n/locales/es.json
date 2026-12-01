@@ -313,6 +313,11 @@
         }
     },
     "content": {
+        "title": "Contenido",
+        "breadcrumbs": {
+            "danceType": "Estilo",
+            "level": "Nivel"
+        },
         "help": {
             "noticeTitle": "Contenido por completar",
             "noLevels": "Sin niveles",

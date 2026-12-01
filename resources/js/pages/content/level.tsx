@@ -1,10 +1,11 @@
-import { Head } from '@inertiajs/react';
+import { Head, setLayoutProps } from '@inertiajs/react';
 import axios from 'axios';
 import { FolderOpen, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ConfirmDeleteDialog from '@/components/content/confirm-delete-dialog';
 import { ContentHelpNotice } from '@/components/content/content-help';
+import ContentPageQuery from '@/components/content/content-page-query';
 import FigurePreviewDialog from '@/components/content/figure-preview-dialog';
 import FigureVideoUploader from '@/components/content/figure-video-uploader';
 import LevelVideoLinksDialog from '@/components/content/level-video-links-dialog';
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePanelQuery } from '@/hooks/use-panel-query';
 import { useTranslation } from '@/i18n/use-translation';
 import {
     figureMissingDescription,
@@ -32,6 +34,7 @@ import { mapValidationErrors } from '@/lib/map-validation-errors';
 import { cn } from '@/lib/utils';
 import { index as contentIndex, show as contentShow } from '@/routes/content';
 import { show as contentLevelShow } from '@/routes/content/levels';
+import { show as danceTypeLevelShow } from '@/routes/panel/v1/dance-types/levels';
 import {
     createLevelContent,
     deleteLevelContent,
@@ -40,11 +43,12 @@ import {
 } from '@/services/levelService';
 import { normalizeFigure, normalizeLevel } from '@/types/content';
 import type {
-    ContentLevel,
-    DanceTypeCard,
+    ContentLevel as ContentLevelData,
+    ContentLevelDetail,
     FigureItem,
     FigureVideoSettings,
 } from '@/types/content';
+import type { PanelResource } from '@/types/panel';
 
 const textareaClassName = cn(
     'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground md:text-sm',
@@ -53,24 +57,62 @@ const textareaClassName = cn(
     'aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
 );
 
+type ContentLevelProps = {
+    danceTypeId: number;
+    levelId: number;
+    canDelete?: boolean;
+    contentHelpMode?: boolean;
+    figureVideo?: FigureVideoSettings;
+};
+
 export default function ContentLevel({
+    danceTypeId,
+    levelId,
+    ...props
+}: ContentLevelProps) {
+    const query = usePanelQuery<PanelResource<ContentLevelDetail>>(
+        danceTypeLevelShow.url({ danceType: danceTypeId, level: levelId }),
+    );
+
+    return (
+        <ContentPageQuery query={query}>
+            {(data) => (
+                <LevelFigures
+                    key={data.data.id}
+                    danceType={data.data.dance_type}
+                    level={data.data}
+                    {...props}
+                />
+            )}
+        </ContentPageQuery>
+    );
+}
+
+function LevelFigures({
     danceType,
     level: initialLevel,
     canDelete = false,
     contentHelpMode = false,
     figureVideo = { enabled: false, maxSizeBytes: 0 },
-}: {
-    danceType: DanceTypeCard;
-    level: ContentLevel;
-    canDelete?: boolean;
-    contentHelpMode?: boolean;
-    figureVideo?: FigureVideoSettings;
+}: Omit<ContentLevelProps, 'danceTypeId' | 'levelId'> & {
+    danceType: ContentLevelDetail['dance_type'];
+    level: ContentLevelData;
 }) {
     const { t } = useTranslation();
     const showDelete = canDelete;
-    const [level, setLevel] = useState<ContentLevel>(() =>
+    const [level, setLevel] = useState<ContentLevelData>(() =>
         normalizeLevel(initialLevel),
     );
+
+    useEffect(() => {
+        setLayoutProps({
+            breadcrumbs: contentLevelBreadcrumbs(
+                { id: danceType.id, name: danceType.name },
+                { id: level.id, name: level.name },
+            ),
+        });
+    }, [danceType.id, danceType.name, level.id, level.name]);
+
     const [videoContent, setVideoContent] = useState<FigureItem | null>(null);
     const [deleting, setDeleting] = useState<FigureItem | null>(null);
     const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -674,25 +716,34 @@ export default function ContentLevel({
     );
 }
 
-ContentLevel.layout = (props: {
-    danceType: DanceTypeCard;
-    level: ContentLevel;
-}) => ({
-    breadcrumbs: [
+type BreadcrumbTarget = { id: number; name: string };
+
+function contentLevelBreadcrumbs(
+    danceType: BreadcrumbTarget,
+    level: BreadcrumbTarget,
+) {
+    return [
         {
-            title: 'Contenido',
+            title: 'content.title',
             href: contentIndex.url(),
         },
         {
-            title: props.danceType.name,
-            href: contentShow.url(props.danceType.id),
+            title: danceType.name,
+            href: contentShow.url(danceType.id),
         },
         {
-            title: props.level.name,
+            title: level.name,
             href: contentLevelShow.url({
-                danceType: props.danceType.id,
-                level: props.level.id,
+                danceType: danceType.id,
+                level: level.id,
             }),
         },
-    ],
+    ];
+}
+
+ContentLevel.layout = (props: ContentLevelProps) => ({
+    breadcrumbs: contentLevelBreadcrumbs(
+        { id: props.danceTypeId, name: 'content.breadcrumbs.danceType' },
+        { id: props.levelId, name: 'content.breadcrumbs.level' },
+    ),
 });

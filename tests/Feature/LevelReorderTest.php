@@ -19,7 +19,7 @@ class LevelReorderTest extends TestCase
         $first = Level::factory()->for($danceType)->create(['sort_order' => 1]);
         $second = Level::factory()->for($danceType)->create(['sort_order' => 2]);
 
-        $this->postJson(route('api.dance-types.levels.reorder', [
+        $this->postJson(route('panel.v1.dance-types.levels.reorder', [
             'danceType' => $danceType->id,
         ]), [
             'ids' => [$second->id, $first->id],
@@ -36,7 +36,7 @@ class LevelReorderTest extends TestCase
         $third = Level::factory()->for($danceType)->create(['sort_order' => 3]);
         $other = Level::factory()->for($otherDanceType)->create(['sort_order' => 1]);
 
-        $this->postJson(route('api.dance-types.levels.reorder', [
+        $this->postJson(route('panel.v1.dance-types.levels.reorder', [
             'danceType' => $danceType->id,
         ]), [
             'ids' => [$third->id, $first->id, $second->id],
@@ -58,7 +58,7 @@ class LevelReorderTest extends TestCase
         $second = Level::factory()->for($danceType)->create(['sort_order' => 2]);
         $other = Level::factory()->for($otherDanceType)->create(['sort_order' => 1]);
 
-        $this->postJson(route('api.dance-types.levels.reorder', [
+        $this->postJson(route('panel.v1.dance-types.levels.reorder', [
             'danceType' => $danceType->id,
         ]), [
             'ids' => [$other->id, $first->id, $second->id],

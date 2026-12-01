@@ -19,7 +19,7 @@ class LevelContentReorderTest extends TestCase
         $first = LevelContent::factory()->for($level)->create(['sort_order' => 1]);
         $second = LevelContent::factory()->for($level)->create(['sort_order' => 2]);
 
-        $this->postJson(route('api.levels.contents.reorder', [
+        $this->postJson(route('panel.v1.levels.contents.reorder', [
             'level' => $level->id,
         ]), [
             'ids' => [$second->id, $first->id],
@@ -36,7 +36,7 @@ class LevelContentReorderTest extends TestCase
         $third = LevelContent::factory()->for($level)->create(['sort_order' => 3]);
         $other = LevelContent::factory()->for($otherLevel)->create(['sort_order' => 1]);
 
-        $this->postJson(route('api.levels.contents.reorder', [
+        $this->postJson(route('panel.v1.levels.contents.reorder', [
             'level' => $level->id,
         ]), [
             'ids' => [$third->id, $first->id, $second->id],
@@ -58,7 +58,7 @@ class LevelContentReorderTest extends TestCase
         $second = LevelContent::factory()->for($level)->create(['sort_order' => 2]);
         $other = LevelContent::factory()->for($otherLevel)->create(['sort_order' => 1]);
 
-        $this->postJson(route('api.levels.contents.reorder', [
+        $this->postJson(route('panel.v1.levels.contents.reorder', [
             'level' => $level->id,
         ]), [
             'ids' => [$other->id, $first->id, $second->id],

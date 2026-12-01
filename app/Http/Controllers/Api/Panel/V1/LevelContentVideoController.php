@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\Panel\V1;
 
 use App\Actions\FigureVideos\AttachFigureVideo;
 use App\Actions\FigureVideos\LinkFigureVideo;
@@ -13,6 +15,7 @@ use App\Http\Requests\FigureVideoLibraryRequest;
 use App\Http\Requests\LevelContentVideoRequest;
 use App\Http\Requests\LinkLevelContentVideoRequest;
 use App\Http\Requests\RequestLevelContentVideoUploadRequest;
+use App\Http\Resources\Panel\V1\LevelContentResource;
 use App\Models\LevelContent;
 use App\Services\Content\FigureVideoStorage;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +26,7 @@ use Illuminate\Http\RedirectResponse;
  * file already in the bucket, remove, play and download. The YouTube link is
  * managed by {@see LevelContentController}.
  */
-class LevelContentVideoController extends Controller
+final class LevelContentVideoController extends Controller
 {
     public function __construct(private readonly FigureVideoStorage $storage) {}
 
@@ -32,19 +35,19 @@ class LevelContentVideoController extends Controller
         $key = $this->storage->newUploadKey($levelContent);
         $upload = $this->storage->createUploadUrl($key);
 
-        return response()->json([
+        return response()->json(['data' => [
             'key' => $key,
             'url' => $upload['url'],
             'headers' => $upload['headers'],
             'expires_at' => $upload['expires_at']->toIso8601String(),
-        ]);
+        ]]);
     }
 
-    public function store(ConfirmLevelContentVideoRequest $request, LevelContent $levelContent, AttachFigureVideo $attach): JsonResponse
+    public function store(ConfirmLevelContentVideoRequest $request, LevelContent $levelContent, AttachFigureVideo $attach): LevelContentResource
     {
         $durationSeconds = $request->validated('duration_seconds');
 
-        return response()->json($attach->execute(
+        return new LevelContentResource($attach->execute(
             $levelContent,
             $request->validated('key'),
             $durationSeconds === null ? null : (int) $durationSeconds,
@@ -60,35 +63,35 @@ class LevelContentVideoController extends Controller
             ? (string) $request->validated('folder')
             : $this->storage->defaultFolderFor($levelContent->level);
 
-        return response()->json($library->execute($folder));
+        return response()->json(['data' => $library->execute($folder)]);
     }
 
     public function previewUrl(LinkLevelContentVideoRequest $request, LevelContent $levelContent): JsonResponse
     {
         $signed = $this->storage->previewUrl($request->validated('key'));
 
-        return response()->json([
+        return response()->json(['data' => [
             'url' => $signed['url'],
             'expires_at' => $signed['expires_at']->toIso8601String(),
-        ]);
+        ]]);
     }
 
-    public function link(LinkLevelContentVideoRequest $request, LevelContent $levelContent, LinkFigureVideo $link): JsonResponse
+    public function link(LinkLevelContentVideoRequest $request, LevelContent $levelContent, LinkFigureVideo $link): LevelContentResource
     {
         $durationSeconds = $request->validated('duration_seconds');
 
-        return response()->json($link->execute(
+        return new LevelContentResource($link->execute(
             $levelContent,
             $request->validated('key'),
             $durationSeconds === null ? null : (int) $durationSeconds,
         ));
     }
 
-    public function destroy(LevelContentVideoRequest $request, LevelContent $levelContent, RemoveFigureVideo $remove): JsonResponse
+    public function destroy(LevelContentVideoRequest $request, LevelContent $levelContent, RemoveFigureVideo $remove): LevelContentResource
     {
         $this->ensureHasVideoFile($levelContent);
 
-        return response()->json($remove->execute($levelContent));
+        return new LevelContentResource($remove->execute($levelContent));
     }
 
     public function streamUrl(LevelContentVideoRequest $request, LevelContent $levelContent): JsonResponse
@@ -101,10 +104,10 @@ class LevelContentVideoController extends Controller
             (int) config('cubania.figure_videos.stream_url_minutes'),
         );
 
-        return response()->json([
+        return response()->json(['data' => [
             'url' => $signed['url'],
             'expires_at' => $signed['expires_at']->toIso8601String(),
-        ]);
+        ]]);
     }
 
     /**

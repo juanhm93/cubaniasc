@@ -1,12 +1,15 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\Panel\V1;
 
 use App\Actions\ReorderSortOrder;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReorderLevelsRequest;
 use App\Http\Requests\StoreLevelRequest;
 use App\Http\Requests\UpdateLevelRequest;
+use App\Http\Resources\Panel\V1\LevelResource;
 use App\Models\DanceType;
 use App\Models\Level;
 use App\Support\UniqueSlug;
@@ -14,15 +17,26 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-class LevelController extends Controller
+/**
+ * Levels of a dance type in the content catalog.
+ */
+final class LevelController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    /**
+     * The level with its dance type and figures. The route scopes the level to the dance type.
+     */
+    public function show(Request $request, DanceType $danceType, Level $level): LevelResource
     {
-        $request->user()?->can('viewAny', Level::class) || abort(403);
+        $request->user()?->can('view', $level) || abort(403);
 
-        $levels = Level::query()->with('danceType')->orderBy('sort_order')->get();
+        $level->setRelation('danceType', $danceType);
+        $level->load([
+            'levelContents' => function ($query): void {
+                $query->orderBy('sort_order');
+            },
+        ]);
 
-        return response()->json($levels);
+        return new LevelResource($level);
     }
 
     public function store(StoreLevelRequest $request): JsonResponse
@@ -38,32 +52,16 @@ class LevelController extends Controller
             'dance_type_id' => $danceTypeId,
         ]);
 
-        $level->load('danceType');
+        $level->load('danceType')->setRelation('levelContents', $level->newCollection());
 
-        return response()->json($level, 201);
+        return (new LevelResource($level))->response()->setStatusCode(201);
     }
 
-    public function show(Request $request, string $id): JsonResponse
-    {
-        $level = Level::query()
-            ->with([
-                'danceType',
-                'levelContents' => function ($query): void {
-                    $query->orderBy('sort_order');
-                },
-            ])
-            ->findOrFail($id);
-
-        $request->user()?->can('view', $level) || abort(403);
-
-        return response()->json($level);
-    }
-
-    public function update(UpdateLevelRequest $request, Level $level): JsonResponse
+    public function update(UpdateLevelRequest $request, Level $level): LevelResource
     {
         $level->update($request->validated());
 
-        return response()->json($level->fresh()->load('danceType'));
+        return new LevelResource($level->load('danceType'));
     }
 
     public function reorder(ReorderLevelsRequest $request, DanceType $danceType, ReorderSortOrder $reorder): Response

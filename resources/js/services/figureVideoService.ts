@@ -7,8 +7,8 @@ import {
     store,
     streamUrl,
     uploadUrl,
-} from '@/actions/App/Http/Controllers/Api/LevelContentVideoController';
-import { show as levelVideoLibraryShow } from '@/actions/App/Http/Controllers/Api/LevelVideoLibraryController';
+} from '@/routes/panel/v1/level-contents/video';
+import { videoLibrary as levelVideoLibrary } from '@/routes/panel/v1/levels';
 import apiClient from '@/services/apiClient';
 import { normalizeFigure } from '@/types/content';
 import type { FigureItem } from '@/types/content';
@@ -67,7 +67,7 @@ export const getFigureVideoLibrary = async (
         params: { folder },
     });
 
-    return response.data;
+    return response.data.data;
 };
 
 export const getFigureVideoPreviewUrl = async (
@@ -78,7 +78,7 @@ export const getFigureVideoPreviewUrl = async (
         params: { key },
     });
 
-    return response.data;
+    return response.data.data;
 };
 
 export const linkFigureVideo = async (
@@ -91,15 +91,15 @@ export const linkFigureVideo = async (
         duration_seconds: durationSeconds,
     });
 
-    return normalizeFigure(response.data);
+    return normalizeFigure(response.data.data);
 };
 
 export const getLevelVideoLibrary = async (
     levelId: number,
 ): Promise<LevelVideoLibrary> => {
-    const response = await apiClient.get(levelVideoLibraryShow.url(levelId));
+    const response = await apiClient.get(levelVideoLibrary.url(levelId));
 
-    return response.data;
+    return response.data.data;
 };
 
 export const requestFigureVideoUpload = async (
@@ -111,7 +111,7 @@ export const requestFigureVideoUpload = async (
         size_bytes: sizeBytes,
     });
 
-    return response.data;
+    return response.data.data;
 };
 
 export const confirmFigureVideo = async (
@@ -124,7 +124,7 @@ export const confirmFigureVideo = async (
         duration_seconds: durationSeconds,
     });
 
-    return normalizeFigure(response.data);
+    return normalizeFigure(response.data.data);
 };
 
 export const removeFigureVideo = async (
@@ -132,7 +132,7 @@ export const removeFigureVideo = async (
 ): Promise<FigureItem> => {
     const response = await apiClient.delete(destroy.url(figureId));
 
-    return normalizeFigure(response.data);
+    return normalizeFigure(response.data.data);
 };
 
 export const getFigureVideoStreamUrl = async (
@@ -140,7 +140,7 @@ export const getFigureVideoStreamUrl = async (
 ): Promise<FigureVideoStreamUrl> => {
     const response = await apiClient.get(streamUrl.url(figureId));
 
-    return response.data;
+    return response.data.data;
 };
 
 /**
