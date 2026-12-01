@@ -8,6 +8,7 @@ import { ReviewFigureReview } from '@/components/review/review-figure-review';
 import { ReviewFigureSelection } from '@/components/review/review-figure-selection';
 import { ReviewIdentifyStep } from '@/components/review/review-identify-step';
 import { ReviewLocked } from '@/components/review/review-locked';
+import { ReviewQuizPromptDialog } from '@/components/review/review-quiz-prompt-dialog';
 import { ReviewQuizStep } from '@/components/review/review-quiz-step';
 import {
     ReviewCompleteStep,
@@ -23,9 +24,10 @@ import '../../css/landing/cubania-landing.css';
 import '../../css/review/cubania-review.css';
 
 const SESSION_STEPS: ReviewStep[] = [
+    'quiz-prompt',
+    'quiz',
     'figures-select',
     'figures-review',
-    'quiz',
     'songs',
     'expired',
     'complete',
@@ -183,6 +185,13 @@ export default function RepasoPage() {
                                     onContinue={panel.continueQuiz}
                                 />
                             ) : null}
+
+                            <ReviewQuizPromptDialog
+                                open={panel.step === 'quiz-prompt'}
+                                loading={panel.loading}
+                                onAccept={panel.acceptQuiz}
+                                onDecline={panel.declineQuiz}
+                            />
 
                             {panel.step === 'expired' ? (
                                 <ReviewExpired

@@ -19,15 +19,18 @@ info:
     limitado según el nivel. Flujo:
     1. `GET /review/today`: estado del día (`available`, `in_progress` o `locked`), nivel y racha.
     2. `POST /review/sessions`: empieza la sesión (o retoma la que está en curso).
-    3. Seguir `session.next_step`:
-       - `select_figures`: `GET .../figure-options` y elegir con `POST .../figures`.
-       - `review_figures`: mostrar cada figura elegida y registrar `POST .../figures/{figure}/view`.
+    3. Seguir `session.next_step` (orden: quiz opcional → figuras → música):
        - `quiz`: `GET .../quiz/next` y `POST .../quiz/{item}/answer` hasta que `quiz/next` devuelva `data: null`.
+         Es opcional: la app pregunta al alumno si quiere hacerlo; si no, pasa directo a `select_figures`
+         (`GET .../figure-options`). La respuesta no se guarda: mientras no elija figuras y queden
+         preguntas, `next_step` sigue en `quiz` y la app vuelve a preguntar al retomar.
+       - `select_figures`: `GET .../figure-options` y elegir con `POST .../figures`.
+       - `review_figures`: mostrar cada figura elegida, registrar `POST .../figures/{figure}/view` y luego pasar a las canciones.
        - `songs`: `GET .../songs`, reproducirlas con `POST /songs/{song}/audio-url` y terminar con `POST .../complete`.
        - `expired`: se acabó el tiempo. Si había figuras elegidas, aún se pueden ver las canciones y terminar.
        - `completed`: listo; `/review/today` queda en `locked` hasta el día siguiente.
 
-    Los pasos con tiempo (figuras y quiz) responden 410 cuando la sesión venció.
+    Los pasos con tiempo (quiz y figuras) responden 410 cuando la sesión venció.
 
     **Videos de las figuras y modo sin conexión (`/level-contents`):** cada figura puede tener dos
     fuentes que conviven: el enlace de YouTube (`video_url`, `youtube_video_id`) y un MP4 propio
@@ -296,7 +299,7 @@ paths:
         del más cercano al más lejano); la app las muestra en una pestaña por nivel usando
         `level_id`/`level_name`, y el alumno puede combinar figuras de varios niveles.
         Se guardan la primera vez, así que recargar devuelve las mismas. Puede venir vacía si el
-        nivel aún no tiene figuras cargadas; en ese caso se pasa directo al quiz.
+        nivel aún no tiene figuras cargadas; en ese caso se pasa directo a las canciones.
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -390,7 +393,8 @@ paths:
       operationId: getNextReviewQuestion
       description: |
         Preguntas aleatorias no respondidas, primero las del nivel actual. Máximo `quiz_max` por sesión.
-        `data: null` significa que el quiz terminó (límite alcanzado o no quedan preguntas): pasar a las canciones.
+        `data: null` significa que el quiz terminó (límite alcanzado o no quedan preguntas): pasar a
+        elegir las figuras.
       security: [{ bearerAuth: [] }]
       responses:
         '200':

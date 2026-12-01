@@ -9,7 +9,7 @@ use App\Models\ReviewSession;
 
 /**
  * Works out where a student should continue a session, so every client resumes it the
- * same way: figures → quiz → songs → done.
+ * same way: quiz (optional) → figures → songs → done.
  */
 final class ReviewProgressResolver
 {
@@ -23,8 +23,9 @@ final class ReviewProgressResolver
     /**
      * Songs are picked when the student reaches the music step, and finishing is allowed
      * after the timer runs out, so a session with songs stays on that step even when it
-     * expired. Answered questions mean the figures step is behind (it can be skipped when
-     * the catalog had no figures to offer).
+     * expired. Chosen figures mean the quiz is behind; otherwise the quiz is offered first
+     * while it has questions left. It is optional and declining it is not stored: the
+     * client asks again on every resume and can go straight to the figures.
      */
     public function nextStep(ReviewSession $session): ReviewStep
     {
@@ -40,20 +41,14 @@ final class ReviewProgressResolver
             return ReviewStep::Expired;
         }
 
-        $answeredCount = $this->quizGeneratorService->answeredCount($session);
-
-        if ($answeredCount >= ReviewSessionService::MAX_QUIZ_QUESTIONS) {
-            return ReviewStep::Songs;
+        if ($this->figureSelectionService->hasSelectedFigures($session)) {
+            return ReviewStep::ReviewFigures;
         }
 
-        if ($answeredCount > 0) {
+        if (! $this->quizGeneratorService->isOver($session)) {
             return ReviewStep::Quiz;
         }
 
-        if (! $this->figureSelectionService->hasSelectedFigures($session)) {
-            return ReviewStep::SelectFigures;
-        }
-
-        return ReviewStep::ReviewFigures;
+        return ReviewStep::SelectFigures;
     }
 }
