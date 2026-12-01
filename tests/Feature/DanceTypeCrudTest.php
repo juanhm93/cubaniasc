@@ -16,7 +16,7 @@ class DanceTypeCrudTest extends TestCase
 
     public function test_guests_cannot_create_dance_types(): void
     {
-        $response = $this->postJson(route('api.dance-types.store'), [
+        $response = $this->postJson(route('panel.v1.dance-types.store'), [
             'name' => 'Bachata',
         ]);
 
@@ -27,7 +27,7 @@ class DanceTypeCrudTest extends TestCase
     {
         $user = $this->actingAsAdmin();
 
-        $response = $this->postJson(route('api.dance-types.store'), [
+        $response = $this->postJson(route('panel.v1.dance-types.store'), [
             'name' => 'Bachata',
             'description' => 'Sensual and dominican',
         ]);
@@ -51,7 +51,7 @@ class DanceTypeCrudTest extends TestCase
     {
         $this->actingAsAdmin();
 
-        $response = $this->postJson(route('api.dance-types.store'), [
+        $response = $this->postJson(route('panel.v1.dance-types.store'), [
             'name' => '',
         ]);
 
@@ -67,7 +67,7 @@ class DanceTypeCrudTest extends TestCase
             'description' => 'Old',
         ]);
 
-        $response = $this->patchJson(route('api.dance-types.update', [
+        $response = $this->patchJson(route('panel.v1.dance-types.update', [
             'danceType' => $danceType->id,
         ]), [
             'name' => 'Salsa Casino',
@@ -89,7 +89,7 @@ class DanceTypeCrudTest extends TestCase
         $danceType = DanceType::factory()->create();
         $level = Level::factory()->for($danceType)->create();
 
-        $response = $this->deleteJson(route('api.dance-types.destroy', [
+        $response = $this->deleteJson(route('panel.v1.dance-types.destroy', [
             'danceType' => $danceType->id,
         ]));
 
@@ -105,7 +105,7 @@ class DanceTypeCrudTest extends TestCase
         $level = Level::factory()->for($danceType)->create();
         Course::factory()->create(['level_id' => $level->id]);
 
-        $response = $this->deleteJson(route('api.dance-types.destroy', [
+        $response = $this->deleteJson(route('panel.v1.dance-types.destroy', [
             'danceType' => $danceType->id,
         ]));
 
@@ -127,7 +127,7 @@ class DanceTypeCrudTest extends TestCase
 
         $this->actingAs($user);
 
-        $this->deleteJson(route('api.dance-types.destroy', [
+        $this->deleteJson(route('panel.v1.dance-types.destroy', [
             'danceType' => $danceType->id,
         ]))->assertForbidden();
 

@@ -1,19 +1,25 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\Panel\V1;
 
 use App\Actions\ReorderSortOrder;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReorderLevelContentsRequest;
 use App\Http\Requests\StoreLevelContentRequest;
 use App\Http\Requests\UpdateLevelContentRequest;
+use App\Http\Resources\Panel\V1\LevelContentResource;
 use App\Models\Level;
 use App\Models\LevelContent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-class LevelContentController extends Controller
+/**
+ * Figures of a level. Their own MP4 is managed by {@see LevelContentVideoController}.
+ */
+final class LevelContentController extends Controller
 {
     public function store(StoreLevelContentRequest $request, Level $level): JsonResponse
     {
@@ -26,14 +32,14 @@ class LevelContentController extends Controller
             'sort_order' => ((int) $level->levelContents()->withTrashed()->max('sort_order')) + 1,
         ]);
 
-        return response()->json($content, 201);
+        return (new LevelContentResource($content->refresh()))->response()->setStatusCode(201);
     }
 
-    public function update(UpdateLevelContentRequest $request, LevelContent $levelContent): JsonResponse
+    public function update(UpdateLevelContentRequest $request, LevelContent $levelContent): LevelContentResource
     {
         $levelContent->update($request->validated());
 
-        return response()->json($levelContent->fresh());
+        return new LevelContentResource($levelContent->refresh());
     }
 
     public function reorder(ReorderLevelContentsRequest $request, Level $level, ReorderSortOrder $reorder): Response

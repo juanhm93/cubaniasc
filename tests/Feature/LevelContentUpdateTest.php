@@ -18,7 +18,7 @@ class LevelContentUpdateTest extends TestCase
         $level = Level::factory()->create();
         $content = LevelContent::factory()->for($level)->create();
 
-        $response = $this->patchJson(route('api.level-contents.update', [
+        $response = $this->patchJson(route('panel.v1.level-contents.update', [
             'levelContent' => $content->id,
         ]), [
             'name' => 'Updated name',
@@ -47,7 +47,7 @@ class LevelContentUpdateTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = $this->patchJson(route('api.level-contents.update', [
+        $response = $this->patchJson(route('panel.v1.level-contents.update', [
             'levelContent' => $content->id,
         ]), [
             'name' => 'Nueva figura',
@@ -83,7 +83,7 @@ class LevelContentUpdateTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = $this->patchJson(route('api.level-contents.update', [
+        $response = $this->patchJson(route('panel.v1.level-contents.update', [
             'levelContent' => $content->id,
         ]), [
             'name' => 'Valid name',

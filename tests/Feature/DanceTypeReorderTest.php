@@ -17,7 +17,7 @@ class DanceTypeReorderTest extends TestCase
         $first = DanceType::factory()->create(['sort_order' => 1]);
         $second = DanceType::factory()->create(['sort_order' => 2]);
 
-        $this->postJson(route('api.dance-types.reorder'), [
+        $this->postJson(route('panel.v1.dance-types.reorder'), [
             'ids' => [$second->id, $first->id],
         ])->assertUnauthorized();
     }
@@ -30,7 +30,7 @@ class DanceTypeReorderTest extends TestCase
 
         $this->actingAs($user);
 
-        $this->postJson(route('api.dance-types.reorder'), [
+        $this->postJson(route('panel.v1.dance-types.reorder'), [
             'ids' => [$second->id, $first->id],
         ])->assertForbidden();
     }
@@ -42,7 +42,7 @@ class DanceTypeReorderTest extends TestCase
         $second = DanceType::factory()->create(['sort_order' => 2]);
         $third = DanceType::factory()->create(['sort_order' => 3]);
 
-        $this->postJson(route('api.dance-types.reorder'), [
+        $this->postJson(route('panel.v1.dance-types.reorder'), [
             'ids' => [$third->id, $first->id, $second->id],
         ])->assertNoContent();
 
@@ -64,7 +64,7 @@ class DanceTypeReorderTest extends TestCase
         $first = DanceType::factory()->create(['sort_order' => 2]);
         $second = DanceType::factory()->create(['sort_order' => 3]);
 
-        $this->postJson(route('api.dance-types.reorder'), [
+        $this->postJson(route('panel.v1.dance-types.reorder'), [
             'ids' => [$second->id, $first->id],
         ])->assertNoContent();
 
@@ -81,7 +81,7 @@ class DanceTypeReorderTest extends TestCase
         $first = DanceType::factory()->create(['sort_order' => 1]);
         DanceType::factory()->create(['sort_order' => 2]);
 
-        $this->postJson(route('api.dance-types.reorder'), [
+        $this->postJson(route('panel.v1.dance-types.reorder'), [
             'ids' => [$first->id],
         ])->assertUnprocessable();
     }

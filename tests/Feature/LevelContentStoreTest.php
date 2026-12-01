@@ -16,7 +16,7 @@ class LevelContentStoreTest extends TestCase
     {
         $level = Level::factory()->create();
 
-        $response = $this->postJson(route('api.levels.contents.store', [
+        $response = $this->postJson(route('panel.v1.levels.contents.store', [
             'level' => $level->id,
         ]), [
             'name' => 'Enchufla',
@@ -30,7 +30,7 @@ class LevelContentStoreTest extends TestCase
         $this->actingAsAdmin();
         $level = Level::factory()->create();
 
-        $response = $this->postJson(route('api.levels.contents.store', [
+        $response = $this->postJson(route('panel.v1.levels.contents.store', [
             'level' => $level->id,
         ]), [
             'name' => 'Enchufla',
@@ -57,7 +57,7 @@ class LevelContentStoreTest extends TestCase
         $this->actingAsAdmin();
         $level = Level::factory()->create();
 
-        $response = $this->postJson(route('api.levels.contents.store', [
+        $response = $this->postJson(route('panel.v1.levels.contents.store', [
             'level' => $level->id,
         ]), [
             'name' => '',
