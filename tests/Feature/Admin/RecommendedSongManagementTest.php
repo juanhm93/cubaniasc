@@ -60,25 +60,19 @@ class RecommendedSongManagementTest extends TestCase
     }
 
     #[DataProvider('rolesWithContentAbility')]
-    public function test_content_roles_can_list_songs(string $slug): void
+    public function test_content_roles_open_the_songs_shell_with_the_url_filters(string $slug): void
     {
-        $level = Level::factory()->create(['name' => 'Básico 1']);
-        $song = RecommendedSong::factory()->create(['title' => 'El Cuarto de Tula']);
-        $song->levels()->attach($level);
+        RecommendedSong::factory()->create();
 
         $this->actingAs($this->createUserWithRole($slug));
 
-        $this->get(route('admin.recommended-songs.index'))
+        $this->get(route('admin.recommended-songs.index', ['search' => 'tula', 'level_id' => 3, 'is_active' => 1]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/recommended-songs/index')
-                ->has('songs', 1)
-                ->where('songs.0.title', 'El Cuarto de Tula')
-                ->where('songs.0.levels.0.name', 'Básico 1')
-                ->where('songs.0.audio_file_path', $song->audio_file_path)
-                ->where('songs.0.audio.available', true)
-                ->where('songs.0.audio.format', 'mp3')
-                ->has('danceTypes', 1)
+                ->where('filters', ['search' => 'tula', 'level_id' => '3', 'is_active' => '1'])
+                ->missing('songs')
+                ->missing('danceTypes')
             );
     }
 
