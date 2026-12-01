@@ -1009,9 +1009,16 @@
         },
         "figureReview": {
             "counter": "Figura {{current}} de {{total}}",
+            "previous": "Figura anterior",
             "next": "Siguiente figura",
             "toSongs": "Ir a la música",
-            "saving": "Registrando…"
+            "saving": "Registrando…",
+            "confirm": {
+                "title": "¿Seguro que quieres continuar?",
+                "body": "Después de la música no podrás volver a ver estas figuras hoy.",
+                "accept": "Sí, ir a la música",
+                "back": "Volver a los videos"
+            }
         },
         "player": {
             "play": "Reproducir",

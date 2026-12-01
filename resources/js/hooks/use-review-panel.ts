@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/i18n/use-translation';
 import {
     ReviewApiError,
@@ -71,6 +71,8 @@ export function useReviewPanel() {
         ReviewLevelContent[]
     >([]);
     const [reviewFigureIndex, setReviewFigureIndex] = useState(0);
+    /** Figures whose view was already recorded in this session, so going back and forth does not duplicate it. */
+    const recordedFigureIdsRef = useRef<Set<number>>(new Set());
     const [quizItem, setQuizItem] = useState<ReviewQuizItem | null>(null);
     const [quizFeedback, setQuizFeedback] = useState<QuizFeedback | null>(null);
     const [selectedOptionId, setSelectedOptionId] = useState<number | null>(
@@ -92,6 +94,7 @@ export function useReviewPanel() {
         setSelectedFigureIds([]);
         setSelectedFigures([]);
         setReviewFigureIndex(0);
+        recordedFigureIdsRef.current = new Set();
         setQuizItem(null);
         setQuizFeedback(null);
         setSelectedOptionId(null);
@@ -446,7 +449,10 @@ export function useReviewPanel() {
                 return;
             }
 
-            await recordFigureView(session.id, currentFigure.id);
+            if (!recordedFigureIdsRef.current.has(currentFigure.id)) {
+                await recordFigureView(session.id, currentFigure.id);
+                recordedFigureIdsRef.current.add(currentFigure.id);
+            }
 
             if (reviewFigureIndex < selectedFigures.length - 1) {
                 setReviewFigureIndex((index) => index + 1);
@@ -456,6 +462,16 @@ export function useReviewPanel() {
 
             await goToSongs(session.id);
         });
+
+    /** Going back only moves the index: the previous figure's view is already recorded. */
+    const previousFigureReview = () => {
+        if (loading) {
+            return;
+        }
+
+        setError(null);
+        setReviewFigureIndex((index) => Math.max(0, index - 1));
+    };
 
     const answerQuiz = (optionId: number) =>
         run(async () => {
@@ -573,6 +589,7 @@ export function useReviewPanel() {
         toggleFigure,
         confirmFigureSelection,
         continueFigureReview,
+        previousFigureReview,
         answerQuiz,
         continueQuiz,
         acceptQuiz,

@@ -1,5 +1,6 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { youtubeVideoId } from '@/components/base/cubania/youtube-embed-url';
+import { ReviewFiguresDoneDialog } from '@/components/review/review-figures-done-dialog';
 import { ReviewVideoPlayer } from '@/components/review/review-video-player';
 import { useTranslation } from '@/i18n/use-translation';
 import { fetchFigureVideoUrl } from '@/lib/review-service';
@@ -12,6 +13,7 @@ type ReviewFigureReviewProps = {
     total: number;
     loading: boolean;
     onContinue: () => void;
+    onPrevious: () => void;
 };
 
 export function ReviewFigureReview({
@@ -21,8 +23,12 @@ export function ReviewFigureReview({
     total,
     loading,
     onContinue,
+    onPrevious,
 }: ReviewFigureReviewProps) {
     const { t } = useTranslation();
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const isFirst = index === 0;
+    const isLast = index >= total - 1;
     const videoId = figure.video_url ? youtubeVideoId(figure.video_url) : null;
     const hasFile = figure.video.available;
     const loadFileUrl = useCallback(
@@ -55,21 +61,43 @@ export function ReviewFigureReview({
                 />
             ) : null}
 
-            <div className="cubania-review__actions">
+            <div className="cubania-review__actions cubania-review__actions--spread">
+                {isFirst ? (
+                    <span aria-hidden />
+                ) : (
+                    <button
+                        type="button"
+                        className="cubania-btn cubania-btn--secondary"
+                        disabled={loading}
+                        onClick={onPrevious}
+                        data-cubania-cursor="interactive"
+                    >
+                        {t('review.figureReview.previous')}
+                    </button>
+                )}
                 <button
                     type="button"
                     className="cubania-btn cubania-btn--primary"
                     disabled={loading}
-                    onClick={onContinue}
+                    onClick={isLast ? () => setConfirmOpen(true) : onContinue}
                     data-cubania-cursor="interactive"
                 >
                     {loading
                         ? t('review.figureReview.saving')
-                        : index < total - 1
-                          ? t('review.figureReview.next')
-                          : t('review.figureReview.toSongs')}
+                        : isLast
+                          ? t('review.figureReview.toSongs')
+                          : t('review.figureReview.next')}
                 </button>
             </div>
+
+            <ReviewFiguresDoneDialog
+                open={confirmOpen}
+                onConfirm={() => {
+                    setConfirmOpen(false);
+                    onContinue();
+                }}
+                onCancel={() => setConfirmOpen(false)}
+            />
         </section>
     );
 }
