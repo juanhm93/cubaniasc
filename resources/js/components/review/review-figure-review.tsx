@@ -67,7 +67,7 @@ export function ReviewFigureReview({
                         ? t('review.figureReview.saving')
                         : index < total - 1
                           ? t('review.figureReview.next')
-                          : t('review.figureReview.toQuiz')}
+                          : t('review.figureReview.toSongs')}
                 </button>
             </div>
         </section>

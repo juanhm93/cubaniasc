@@ -12,16 +12,16 @@ type MapStep = {
 
 const MAP_STEPS: MapStep[] = [
     {
+        key: 'quiz',
+        label: 'review.steps.quiz',
+        icon: CircleHelp,
+        steps: ['quiz-prompt', 'quiz'],
+    },
+    {
         key: 'figures',
         label: 'review.steps.figures',
         icon: Footprints,
         steps: ['figures-select', 'figures-review'],
-    },
-    {
-        key: 'quiz',
-        label: 'review.steps.quiz',
-        icon: CircleHelp,
-        steps: ['quiz'],
     },
     {
         key: 'songs',
@@ -42,7 +42,7 @@ type ReviewStepMapProps = {
 };
 
 /**
- * Path of the session (figures → quiz → music → done) with the current stop highlighted.
+ * Path of the session (quiz → figures → music → done) with the current stop highlighted.
  */
 export function ReviewStepMap({ step }: ReviewStepMapProps) {
     const { t } = useTranslation();

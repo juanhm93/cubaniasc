@@ -97,6 +97,7 @@ export type ReviewStep =
     | 'dashboard'
     | 'figures-select'
     | 'figures-review'
+    | 'quiz-prompt'
     | 'quiz'
     | 'songs'
     | 'complete'
