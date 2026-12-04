@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\Review\VerifyReviewLoginCodeController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\RequestLoginCodeController;
 use App\Http\Controllers\Api\V1\Auth\VerifyLoginCodeController;
+use App\Http\Controllers\Api\V1\LevelContentController as AppLevelContentController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Review\ReviewQuizController as AppReviewQuizController;
 use App\Http\Controllers\Api\V1\Review\ReviewSessionController as AppReviewSessionController;
@@ -52,6 +53,12 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     Route::middleware(['auth:sanctum', 'app.student'])->group(function (): void {
         Route::get('me', MeController::class)->name('me');
         Route::post('auth/logout', LogoutController::class)->name('auth.logout');
+
+        // The student's figures (their level and the earlier ones) and the MP4 of each one.
+        Route::get('level-contents', [AppLevelContentController::class, 'index'])->name('level-contents.index');
+        Route::post('level-contents/{content}/download-url', [AppLevelContentController::class, 'downloadUrl'])
+            ->middleware('throttle:60,1')
+            ->name('level-contents.download-url');
 
         // The student's music library: songs of their level and the earlier ones.
         Route::get('songs', [SongController::class, 'index'])->name('songs.index');

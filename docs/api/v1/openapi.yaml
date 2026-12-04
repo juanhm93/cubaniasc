@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Cubanía API v1
-  version: 1.0.0
+  version: 1.1.0
   description: |
     API para la app móvil (Flutter) de Cubanía.
 
@@ -26,6 +26,9 @@ info:
          preguntas, `next_step` sigue en `quiz` y la app vuelve a preguntar al retomar.
        - `select_figures`: `GET .../figure-options` y elegir con `POST .../figures`.
        - `review_figures`: mostrar cada figura elegida, registrar `POST .../figures/{figure}/view` y luego pasar a las canciones.
+         Si la figura tiene `video.available`, su MP4 se reproduce con
+         `POST /level-contents/{content}/download-url` y `purpose: stream` (o desde la copia guardada en el
+         teléfono); si no, con YouTube (`youtube_video_id`).
        - `songs`: `GET .../songs`, reproducirlas con `POST /songs/{song}/audio-url` y terminar con `POST .../complete`.
        - `expired`: se acabó el tiempo. Si había figuras elegidas, aún se pueden ver las canciones y terminar.
        - `completed`: listo; `/review/today` queda en `locked` hasta el día siguiente.
@@ -37,7 +40,8 @@ info:
     guardado en un bucket privado (bloque `video`). YouTube no desaparece; el MP4 es lo que se
     puede guardar en el teléfono.
     1. `GET /level-contents`: figuras del alumno con el estado de su MP4 (`video.available`,
-       `video.size_bytes`, `video.version`). Nunca trae la URL del archivo.
+       `video.size_bytes`, `video.version`). Nunca trae la URL del archivo. Las figuras del repaso
+       (`figure-options`, `figures`, `selected_figures`) traen el mismo bloque `video`.
     2. `POST /level-contents/{content}/download-url`: URL firmada y temporal del MP4, para
        descargarlo (`purpose: download`) o reproducirlo sin guardarlo (`purpose: stream`).
     3. Comparar `video.version` con la versión guardada en el teléfono para saber si hay una
@@ -293,7 +297,8 @@ paths:
         Hasta `figure_options_count` figuras de la sesión (4 por defecto; lo configura el curso):
         primero las vistas recientemente, luego las marcadas en el curso y luego del catálogo; al
         menos 2 del nivel actual cuando las hay, el resto de los niveles anteriores que el curso
-        incluye en el repaso.
+        incluye en el repaso. Las figuras con video (YouTube o MP4) van antes que las que no tienen
+        ninguno: estas solo se ofrecen cuando no hay suficientes con video.
         Si la sesión tiene `figure_options_by_level`, cada nivel del repaso trae sus propias
         `figure_options_count` figuras, agrupadas por nivel (primero el actual, luego los anteriores
         del más cercano al más lejano); la app las muestra en una pestaña por nivel usando
@@ -536,7 +541,9 @@ paths:
       operationId: listLevelContents
       description: |
         Las mismas figuras que puede repasar: todas las del nivel de su curso activo y todas las de
-        los niveles anteriores del mismo tipo de baile.
+        los niveles anteriores del mismo tipo de baile que su curso incluye en el repaso (todos, salvo
+        que el curso limite cuántos niveles anteriores entran). Incluye las figuras sin MP4
+        (`video.available: false`) para que la app muestre el catálogo completo.
 
         Orden: primero el nivel actual y luego los anteriores, del más cercano al más lejano (igual
         que `meta.levels`); dentro de cada nivel, por `sort_order` y luego por `id`. Sin paginación.
@@ -614,6 +621,9 @@ paths:
         - R2 comprueba la firma al empezar cada petición. Si una descarga se reanuda (petición con
           `Range`) después de `expires_at`, R2 responde 403: pedir una URL nueva y reanudar.
         - Pedirla justo antes de usarla y no guardarla.
+
+        También es la forma de reproducir el MP4 dentro del repaso (`purpose: stream`): sirve para
+        cualquier figura de sus niveles, no solo las elegidas en la sesión.
 
         Primero se comprueba el acceso (403) y después que haya video (404).
         Límite: 60 por minuto por alumno.

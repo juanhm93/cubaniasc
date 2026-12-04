@@ -99,6 +99,67 @@ class FigureSelectionServiceTest extends TestCase
         $this->assertTrue($figures->pluck('id')->intersect($selectable->pluck('id'))->isNotEmpty());
     }
 
+    public function test_figures_without_a_video_are_only_offered_when_there_are_not_enough_with_one(): void
+    {
+        [$student, $level] = $this->createEnrolledStudentContext();
+        $withoutVideo = LevelContent::factory()->count(3)->withoutVideo()->for($level)->create();
+        $youtube = LevelContent::factory()->count(2)->for($level)->create();
+        $ownMp4 = LevelContent::factory()->withoutVideo()->withVideoFile()->for($level)->create();
+        $recentWithoutVideo = $withoutVideo->first();
+
+        StudentFigureView::factory()->create([
+            'student_id' => $student->id,
+            'level_content_id' => $recentWithoutVideo->id,
+            'viewed_at' => now(),
+        ]);
+
+        $selectable = $this->service->getSelectableFigures($student, $level);
+
+        $this->assertCount(4, $selectable);
+        $this->assertEqualsCanonicalizing(
+            [...$youtube->pluck('id')->all(), $ownMp4->id],
+            $selectable->take(3)->pluck('id')->all(),
+        );
+        $this->assertFalse($selectable->last()->hasVideo());
+    }
+
+    public function test_figures_with_a_video_from_an_earlier_level_go_before_current_figures_without_one(): void
+    {
+        $earlier = Level::factory()->create(['sort_order' => 1]);
+        [$student, $level] = $this->createEnrolledStudentContext(['dance_type_id' => $earlier->dance_type_id, 'sort_order' => 2]);
+        $currentWithVideo = LevelContent::factory()->count(2)->for($level)->create();
+        LevelContent::factory()->count(3)->withoutVideo()->for($level)->create();
+        $earlierWithVideo = LevelContent::factory()->count(2)->for($earlier)->create();
+
+        $selectable = $this->service->getSelectableFigures($student, $level);
+
+        $this->assertEqualsCanonicalizing(
+            [...$currentWithVideo->pluck('id')->all(), ...$earlierWithVideo->pluck('id')->all()],
+            $selectable->pluck('id')->all(),
+        );
+    }
+
+    public function test_figures_offered_by_level_put_the_ones_with_a_video_first(): void
+    {
+        $earlier = Level::factory()->create(['sort_order' => 1]);
+        [$student, $level, $course] = $this->createEnrolledStudentContext(['dance_type_id' => $earlier->dance_type_id, 'sort_order' => 2]);
+        $course->update([
+            'review_custom_settings' => true,
+            'review_previous_levels_count' => 1,
+            'review_figure_options_count' => 2,
+        ]);
+        LevelContent::factory()->count(3)->withoutVideo()->for($level)->create();
+        $currentWithVideo = LevelContent::factory()->for($level)->create();
+        LevelContent::factory()->count(3)->withoutVideo()->for($earlier)->create();
+        $earlierWithVideo = LevelContent::factory()->withoutVideo()->withVideoFile()->for($earlier)->create();
+
+        $selectable = $this->service->getSelectableFigures($student, $level);
+
+        $this->assertSame([$level->id, $level->id, $earlier->id, $earlier->id], $selectable->pluck('level_id')->all());
+        $this->assertSame($currentWithVideo->id, $selectable[0]->id);
+        $this->assertSame($earlierWithVideo->id, $selectable[2]->id);
+    }
+
     public function test_stores_exactly_two_selected_figures(): void
     {
         [$student, $level] = $this->createEnrolledStudentContext();
@@ -203,11 +264,12 @@ class FigureSelectionServiceTest extends TestCase
     }
 
     /**
+     * @param  array<string, mixed>  $levelAttributes
      * @return array{0: Student, 1: Level, 2: Course}
      */
-    private function createEnrolledStudentContext(): array
+    private function createEnrolledStudentContext(array $levelAttributes = []): array
     {
-        $level = Level::factory()->create();
+        $level = Level::factory()->create($levelAttributes);
         $course = Course::factory()->create([
             'level_id' => $level->id,
             'is_active' => true,
