@@ -73,6 +73,8 @@ final class ReviewFigureRepository
     }
 
     /**
+     * Random figures of the level; those with a video (YouTube or MP4) come first.
+     *
      * @param  list<int>  $excludeIds
      * @return EloquentCollection<int, LevelContent>
      */
@@ -85,9 +87,35 @@ final class ReviewFigureRepository
         return LevelContent::query()
             ->where('level_id', $levelId)
             ->when($excludeIds !== [], fn (Builder $query) => $query->whereNotIn('id', $excludeIds))
+            ->orderByRaw("case when coalesce(video_url, '') = '' and coalesce(video_file_path, '') = '' then 1 else 0 end")
             ->inRandomOrder()
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * Every figure of the levels with its level loaded, grouped in the order the levels
+     * are given and, within each level, by `sort_order` and then `id`.
+     *
+     * @param  list<int>  $levelIds
+     * @return EloquentCollection<int, LevelContent>
+     */
+    public function inLevels(array $levelIds): EloquentCollection
+    {
+        if ($levelIds === []) {
+            return new EloquentCollection;
+        }
+
+        $levelPositions = array_flip($levelIds);
+
+        return LevelContent::query()
+            ->whereIn('level_id', $levelIds)
+            ->with('level')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->sortBy(fn (LevelContent $figure): int => $levelPositions[(int) $figure->level_id])
+            ->values();
     }
 
     /**

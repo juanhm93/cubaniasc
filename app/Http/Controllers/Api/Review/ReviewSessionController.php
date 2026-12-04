@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Review;
 
+use App\Actions\FigureVideos\CreateFigureVideoUrl;
 use App\Actions\Review\CompleteReviewSession;
 use App\Actions\Songs\CreateSongAudioUrl;
 use App\Enums\MediaUrlPurpose;
@@ -20,7 +21,6 @@ use App\Models\LevelContent;
 use App\Models\RecommendedSong;
 use App\Models\ReviewSession;
 use App\Repositories\Review\RecommendedSongRepository;
-use App\Services\Content\FigureVideoStorage;
 use App\Services\Review\FigureSelectionService;
 use App\Services\Review\ReviewSessionService;
 use App\Services\Review\SongRecommendationService;
@@ -137,7 +137,7 @@ final class ReviewSessionController extends Controller
         Request $request,
         ReviewSession $session,
         LevelContent $content,
-        FigureVideoStorage $storage,
+        CreateFigureVideoUrl $createUrl,
     ): JsonResponse {
         $student = $this->authenticatedStudent($request);
         $this->authorizeReviewSession($student, $session);
@@ -149,20 +149,12 @@ final class ReviewSessionController extends Controller
 
         $remainingMinutes = (int) ceil($this->sessionService->remainingSeconds($session) / 60);
 
-        $signed = $storage->signedUrl(
-            $content,
-            MediaUrlPurpose::Stream,
-            max(1, min($remainingMinutes, (int) config('cubania.figure_videos.stream_url_minutes'))),
-        );
-
         return response()->json([
-            'data' => [
-                'url' => $signed['url'],
-                'expires_at' => $signed['expires_at']->toIso8601String(),
-                'size_bytes' => $content->video_file_size_bytes,
-                'version' => $content->video_file_version,
-                'filename' => $signed['filename'],
-            ],
+            'data' => $createUrl->execute(
+                $content,
+                MediaUrlPurpose::Stream,
+                max(1, min($remainingMinutes, (int) config('cubania.figure_videos.stream_url_minutes'))),
+            ),
         ]);
     }
 

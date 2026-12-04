@@ -199,7 +199,10 @@ class ReviewApiTest extends TestCase
         $options = $client->getJson(route('v1.review.sessions.figure-options', $sessionId))
             ->assertOk()
             ->assertJsonCount(4, 'data')
-            ->assertJsonStructure(['data' => [['id', 'level_id', 'level_name', 'name', 'description', 'video_url', 'youtube_video_id']]])
+            ->assertJsonStructure(['data' => [[
+                'id', 'level_id', 'level_name', 'name', 'description', 'sort_order', 'video_url', 'youtube_video_id',
+                'video' => ['available', 'size_bytes', 'duration_seconds', 'version'],
+            ]]])
             ->json('data');
         $chosenIds = [$options[0]['id'], $options[1]['id']];
 

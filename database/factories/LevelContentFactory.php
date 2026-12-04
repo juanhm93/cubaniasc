@@ -23,9 +23,17 @@ class LevelContentFactory extends Factory
             'level_id' => Level::factory(),
             'name' => fake()->words(2, true),
             'description' => fake()->optional()->sentence(),
-            'video_url' => fake()->optional()->url(),
+            'video_url' => 'https://www.youtube.com/watch?v='.Str::random(11),
             'sort_order' => fake()->numberBetween(0, 100),
         ];
+    }
+
+    /**
+     * A figure with nothing to watch yet: no YouTube link and no MP4.
+     */
+    public function withoutVideo(): static
+    {
+        return $this->state(fn (): array => ['video_url' => null]);
     }
 
     /**
