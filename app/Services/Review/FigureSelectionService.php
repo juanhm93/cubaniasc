@@ -93,9 +93,11 @@ final class FigureSelectionService
      * Recent views first, then the course progress, then random catalog figures. As many
      * options as the settings offer; at least {@see self::MIN_CURRENT_LEVEL_OPTIONS} belong to
      * the current level when possible, the rest can come from the earlier levels of the same
-     * dance type that the settings include. When the settings offer figures by level, each
-     * review level gets its own options instead ({@see self::selectableFiguresByLevel()}).
-     * The course and its settings default to the student's active course.
+     * dance type that the settings include. Figures with a video (YouTube or MP4) go before
+     * those without one, which are only offered when there are not enough to watch. When the
+     * settings offer figures by level, each review level gets its own options instead
+     * ({@see self::selectableFiguresByLevel()}). The course and its settings default to the
+     * student's active course.
      *
      * @return Collection<int, LevelContent>
      */
@@ -131,9 +133,9 @@ final class FigureSelectionService
             )
         );
 
-        $candidates = $candidates->concat(
-            $this->figuresFromLevelCatalog([$level->id], $limit, $this->idsOf($candidates))
-        )->unique('id')->values();
+        $candidates = $this->withVideosFirst($candidates->concat(
+            $this->figuresFromLevelCatalog($reviewLevelIds, $limit, $this->idsOf($candidates))
+        )->unique('id')->values());
 
         $currentLevelFigures = $candidates
             ->where('level_id', $level->id)
@@ -142,14 +144,6 @@ final class FigureSelectionService
         $figures = $currentLevelFigures
             ->concat($candidates->reject(fn (LevelContent $figure): bool => $currentLevelFigures->contains('id', $figure->id)))
             ->take($limit);
-
-        if ($figures->count() < $limit) {
-            $figures = $figures->concat($this->figuresFromLevelCatalog(
-                array_values(array_diff($reviewLevelIds, [$level->id])),
-                $limit - $figures->count(),
-                $this->idsOf($figures),
-            ));
-        }
 
         $priority = $candidates->pluck('id')->flip();
 
@@ -224,7 +218,8 @@ final class FigureSelectionService
 
     /**
      * Up to `$limit` figures of every review level, grouped by level in review order (current
-     * level first). Within a level: recent views, then the course progress, then the catalog.
+     * level first). Within a level: recent views, then the course progress, then the catalog,
+     * with the figures that have a video before those without one.
      *
      * @param  Collection<int, Level>  $levels
      * @return Collection<int, LevelContent>
@@ -239,23 +234,26 @@ final class FigureSelectionService
             $levelFigures = $levelFigures->concat($this->figures->coveredInCourse(
                 $course,
                 $reviewLevel,
-                $limit - $levelFigures->count(),
+                $limit,
                 $this->idsOf($levelFigures),
             ));
 
             $levelFigures = $levelFigures->concat($this->figures->randomFromLevel(
                 $reviewLevel->id,
-                $limit - $levelFigures->count(),
+                $limit,
                 $this->idsOf($levelFigures),
             ));
 
-            $figures = $figures->concat($levelFigures->unique('id')->take($limit));
+            $figures = $figures->concat($this->withVideosFirst($levelFigures->unique('id')->values())->take($limit));
         }
 
         return (new EloquentCollection($figures->values()->all()))->loadMissing('level');
     }
 
     /**
+     * Up to `$limit` random figures of each level, in the order of the levels. Every level
+     * contributes, so a level whose figures have no video can be passed over for the next one.
+     *
      * @param  list<int>  $levelIds  Ordered by priority; earlier levels are used first.
      * @param  list<int>  $excludeIds
      * @return Collection<int, LevelContent>
@@ -265,18 +263,23 @@ final class FigureSelectionService
         $figures = collect();
 
         foreach ($levelIds as $levelId) {
-            if ($figures->count() >= $limit) {
-                break;
-            }
-
-            $figures = $figures->concat($this->figures->randomFromLevel(
-                $levelId,
-                $limit - $figures->count(),
-                [...$excludeIds, ...$this->idsOf($figures)],
-            ));
+            $figures = $figures->concat($this->figures->randomFromLevel($levelId, $limit, $excludeIds));
         }
 
         return $figures->values();
+    }
+
+    /**
+     * Same order, but the figures with something to watch go first.
+     *
+     * @param  Collection<int, LevelContent>  $figures
+     * @return Collection<int, LevelContent>
+     */
+    private function withVideosFirst(Collection $figures): Collection
+    {
+        [$withVideo, $withoutVideo] = $figures->partition(fn (LevelContent $figure): bool => $figure->hasVideo());
+
+        return $withVideo->concat($withoutVideo)->values();
     }
 
     /**

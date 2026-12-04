@@ -19,7 +19,9 @@ Todos usan `Authorization: Bearer <token de la app>` y `Accept: application/json
 | `GET /api/v1/level-contents` | Lista las figuras del alumno con el estado de su MP4. No trae URLs. |
 | `POST /api/v1/level-contents/{id}/download-url` | Devuelve una URL firmada del MP4. Body `{"purpose": "download"}` (30 min, `attachment`) o `{"purpose": "stream"}` (60 min, `inline`). |
 
-**Qué figuras ve el alumno:** las mismas que puede repasar, es decir, todas las de su nivel actual y todas las de los niveles anteriores del mismo tipo de baile. Si ya no tiene una inscripción activa, la lista viene vacía y `download-url` responde 403.
+**Qué figuras ve el alumno:** las mismas que puede repasar, es decir, todas las de su nivel actual y las de los niveles anteriores del mismo tipo de baile que su curso incluye en el repaso (todos, salvo que el curso limite cuántos entran). Si ya no tiene una inscripción activa, la lista viene vacía y `download-url` responde 403.
+
+**En el repaso:** las figuras de `figure-options`, `figures` y `selected_figures` traen el mismo bloque `video`. Para reproducir el MP4 de una figura elegida se usa este mismo `download-url` con `{"purpose": "stream"}`; el repaso de la app no tiene un endpoint de video propio. Detalle de la integración: [`videos-mp4-en-la-app.md`](videos-mp4-en-la-app.md).
 
 **Errores de `download-url`:**
 

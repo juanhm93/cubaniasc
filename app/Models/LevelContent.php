@@ -45,6 +45,14 @@ class LevelContent extends Model
     }
 
     /**
+     * The figure can be watched: it has a YouTube link, its own MP4 or both.
+     */
+    public function hasVideo(): bool
+    {
+        return filled($this->video_url) || $this->hasVideoFile();
+    }
+
+    /**
      * The figure's own MP4 as clients see it: no object key and no URL. `linked` says
      * the file lives in the academy's folders instead of the panel's uploads, so
      * removing it only unlinks it.
